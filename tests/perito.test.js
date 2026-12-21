@@ -74,7 +74,7 @@ describe("guardia I-2 en Peritia.jsx", () => {
     expect(src).toMatch(/peritoDesdePerfil\(perfil\)/);
   });
   it("Word también guarda los datos del perito (antes solo el PDF)", () => {
-    expect(src).toMatch(/exportWord\(cDataWithPerito\(\)\);[^\n]*onExported\?\.\(\{nombre:perito/);
+    expect(src).toMatch(/exportWord\(await firmarCaso\(cDataWithPerito\(\), opcionesFirma\(token\)\)\);[^\n]*onExported\?\.\(\{nombre:perito/);
   });
   it("el perfil se lee al iniciar sesión", () => {
     expect(src).toMatch(/perfiles\?id=eq\.\$\{u\.id\}&select=nombre,dni,telefono/);
