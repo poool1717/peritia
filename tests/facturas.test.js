@@ -293,3 +293,12 @@ describe("guardia de los ajustes de la PR #23 en Peritia.jsx", async () => {
     expect(addFactura).toMatch(/huerfanas\.forEach\(url=>borrarArchivoAnexo\(url, token\)\)/);
   });
 });
+
+describe("DT-11: una factura con solo `path` no se da por perdida", () => {
+  it("facturaPerdida, fuentesDeFacturas y adjuntarUrlsSubidas entienden `path`", () => {
+    expect(facturaPerdida({ id: 1, path: "u/i/sec3-facturas/a.pdf" })).toBe(false);
+    expect(fuentesDeFacturas([{ id: 1, path: "u/i/a.pdf" }]).disponibles[0].fuente).toBe("url");
+    const r = adjuntarUrlsSubidas({ facturas: [{ id: 1 }] }, [{ id: 1, url: "u", path: "p", type: "application/pdf" }]);
+    expect(r.s3.facturas[0]).toMatchObject({ url: "u", path: "p" });
+  });
+});

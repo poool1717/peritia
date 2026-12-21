@@ -19,6 +19,7 @@ import {
 } from "../lib/dominio/calculo.js";
 import { avisosDelRiesgo, UMBRAL_INFRASEGURO_SOSPECHOSO } from "../lib/dominio/alertas.js";
 import { facturaPerdida, tieneArchivoEnMemoria, facturaSec3ParaExportar, fuentesDeFacturas, adjuntarUrlsSubidas } from "../lib/dominio/facturas.js";
+import { rutaAnexo, firmarRutas, firmarCaso, resolverUrl } from "../lib/dominio/anexosAlmacen.js";
 import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
 import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
@@ -1534,7 +1535,9 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
 };
 
 // ─── SEC INFORME (live preview) ───────────────────────────────────────────────
-const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo}) => {
+const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
+  // DT-11: direcciones firmadas de los archivos que enseña la vista previa.
+  const urlDe = useUrlsFirmadas([...(anexos?.fotos||[]),...(anexos?.catastro||[])], token);
   // DT-08. La vista previa calculaba capitales e infraseguro por su cuenta, y
   // mal: leía el capital con parseFloat ("6.000,00 euros" → 6), ignoraba la
   // corrección manual del perito y no contemplaba el primer riesgo. En el
@@ -1642,7 +1645,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo}) => {
               const cat = (anexos?.catastro||[]).find(c=>!(c.type?.includes('pdf')||c.url?.startsWith('data:application/pdf')));
               return cat?<div style={{marginBottom:12}}>
                 <div style={{fontSize:11,color:C.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:4}}>Cartografía catastral</div>
-                <img src={cat.url} alt="Catastro" style={{maxWidth:"100%",maxHeight:260,objectFit:"contain",border:`1px solid ${C.border}`,borderRadius:6,display:"block"}}/>
+                <img src={urlDe(cat)} alt="Catastro" style={{maxWidth:"100%",maxHeight:260,objectFit:"contain",border:`1px solid ${C.border}`,borderRadius:6,display:"block"}}/>
                 {cat.caption&&<div style={{fontSize:12,color:C.muted,marginTop:3}}>{cat.caption}</div>}
               </div>:null;
             })()}
@@ -1817,8 +1820,8 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo}) => {
                       return (
                       <div key={f.id} style={{borderRadius:6,overflow:"hidden",border:`1px solid ${C.border}`,background:"#f5f5f5"}}>
                         {isp
-                          ?<iframe src={f.url} title={f.name} style={{width:"100%",height:400,border:"none",pointerEvents:"none",display:"block"}}/>
-                          :<img src={f.url} alt={f.caption} style={{width:"100%",height:"auto",maxHeight:520,objectFit:"contain",display:"block"}}/>
+                          ?<iframe src={urlDe(f)} title={f.name} style={{width:"100%",height:400,border:"none",pointerEvents:"none",display:"block"}}/>
+                          :<img src={urlDe(f)} alt={f.caption} style={{width:"100%",height:"auto",maxHeight:520,objectFit:"contain",display:"block"}}/>
                         }
                         <div style={{padding:"6px 10px",fontSize:13,fontWeight:700,color:C.ink}}>Foto {i+1}</div>
                         {f.caption&&<div style={{fontSize:12,padding:"0 10px 8px",color:C.muted}}>{f.caption}</div>}
@@ -2545,7 +2548,7 @@ Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y s
     for(const {factura:fac, fuente} of disponibles){
       let blob = fac.file;
       if(fuente==="url"){
-        try{ blob = await (await fetch(fac.url)).blob(); }
+        try{ blob = await (await fetch(await urlFirmadaDe(fac, token))).blob(); }
         catch(e){ console.error('No se pudo descargar la factura:', fac.name, e); hadError=true; continue; }
       }
       if(blob.size>PDF_IA_MAX_SIZE){ tooBig.push(fac.name); continue; }
@@ -2626,7 +2629,7 @@ Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y s
   const delFactura = id => {
     const f = facturas.find(x=>x.id===id);
     onChange({...data,facturas:facturas.filter(x=>x.id!==id)});
-    borrarArchivoAnexo(f?.url, token);
+    borrarArchivoAnexo(f, token);
   };
   const [facDrag,setFacDrag] = useState(false);
   const s3b = s3BlockStates(data);
@@ -3233,13 +3236,14 @@ const subirArchivoAnexo = async (blob, {name, carpeta, token, userId, informeId,
     body:blob
   });
   if(!res.ok) throw new Error(`${name}: fallo al subir (${res.status})`);
-  return {url:`${ANEXOS_PUBLIC_PREFIX}${path}`, type};
+  // DT-11: se guarda también la ruta; la app firma a partir de ella y `url` queda como respaldo.
+  return {url:`${ANEXOS_PUBLIC_PREFIX}${path}`, path, type};
 };
 // Borra de Storage un archivo del bucket `anexos`. Un fallo solo se registra:
 // el anexo ya se ha quitado del informe y no debe bloquear al perito.
-const borrarArchivoAnexo = (url, token) => {
-  if(!url?.startsWith(ANEXOS_PUBLIC_PREFIX) || !token) return;
-  const path = url.slice(ANEXOS_PUBLIC_PREFIX.length);
+const borrarArchivoAnexo = (urlOItem, token) => {
+  const path = rutaAnexo(urlOItem, SB_URL);
+  if(!path || !token) return;
   fetch(`${SB_URL}/storage/v1/object/anexos/${path}`, {
     method:'DELETE',
     headers:{'Authorization':`Bearer ${token}`,'apikey':SB_KEY}
@@ -3247,11 +3251,35 @@ const borrarArchivoAnexo = (url, token) => {
     if(!res.ok) console.error('No se pudo borrar el archivo de Storage:', res.status, path);
   }).catch(err=>console.error('No se pudo borrar el archivo de Storage:', err));
 };
+// DT-11: enlaces temporales (firmados) para mostrar y exportar los archivos del
+// bucket. Funciona igual con el bucket público y con el privado: si no se puede
+// firmar, se usa la dirección guardada. Ver lib/dominio/anexosAlmacen.js.
+const opcionesFirma = token => ({sbUrl:SB_URL, apikey:SB_KEY, token});
+const urlFirmadaDe = async (item, token) => {
+  const ruta = rutaAnexo(item, SB_URL);
+  if(!ruta) return item?.url||null;
+  return resolverUrl(item, await firmarRutas([ruta], opcionesFirma(token)), SB_URL);
+};
+// Devuelve una función item → dirección a mostrar. Pide los enlaces al montar y
+// los renueva cada 45 min (caducan a la hora).
+const useUrlsFirmadas = (items, token) => {
+  const [mapa,setMapa] = useState(null);
+  const clave = (items||[]).map(i=>rutaAnexo(i,SB_URL)).filter(Boolean).join('|');
+  useEffect(()=>{
+    if(!clave||!token){ setMapa(null); return; }
+    let vivo = true;
+    const pedir = () => firmarRutas(clave.split('|'), opcionesFirma(token)).then(m=>{ if(vivo) setMapa(m); });
+    pedir();
+    const t = setInterval(pedir, 45*60*1000);
+    return ()=>{ vivo=false; clearInterval(t); };
+  },[clave,token]);
+  return item => resolverUrl(item, mapa, SB_URL);
+};
 // Sube una captura automática (Catastro/XEMA, imagen data-URI) al mismo bucket que los anexos manuales.
 const uploadAutoAnexo = async (dataUrl, {name, tab, cat, token, userId, informeId}) => {
   const blob = await (await fetch(dataUrl)).blob();
-  const {url, type} = await subirArchivoAnexo(blob, {name, carpeta:tab, token, userId, informeId, tipo:'image/png'});
-  return {id:Date.now()+Math.random(), name, url, type, caption:'', cat:cat||'Documento'};
+  const {url, path, type} = await subirArchivoAnexo(blob, {name, carpeta:tab, token, userId, informeId, tipo:'image/png'});
+  return {id:Date.now()+Math.random(), name, url, path, type, caption:'', cat:cat||'Documento'};
 };
 
 const SecAnexos = ({data,onChange,s3,onPrev,onNext,onSave,token,userId,informeId,scrollRef}) => {
@@ -3272,6 +3300,7 @@ const SecAnexos = ({data,onChange,s3,onPrev,onNext,onSave,token,userId,informeId
   const [uploadErr,setUploadErr] = useState('');
   const fRef = useRef();
   const bucket = data[tab]||[];
+  const urlDe = useUrlsFirmadas(bucket, token);
 
   const isPDF = item => !!(item.type?.includes('pdf') || item.url?.startsWith('data:application/pdf'));
 
@@ -3291,8 +3320,8 @@ const SecAnexos = ({data,onChange,s3,onPrev,onNext,onSave,token,userId,informeId
     }
     setUploading(u=>[...u,...valid.map(f=>f.name)]);
     Promise.allSettled(valid.map(async f=>{
-      const {url} = await subirArchivoAnexo(f, {name:f.name, carpeta:tab, token, userId, informeId});
-      return {id:Date.now()+Math.random(),name:f.name,url,type:f.type||"",caption:"",cat:"Daño general"};
+      const {url, path} = await subirArchivoAnexo(f, {name:f.name, carpeta:tab, token, userId, informeId});
+      return {id:Date.now()+Math.random(),name:f.name,url,path,type:f.type||"",caption:"",cat:"Daño general"};
     })).then(results=>{
       const okItems = results.filter(r=>r.status==='fulfilled').map(r=>r.value);
       const errs = results.filter(r=>r.status==='rejected').map(r=>r.reason?.message||'Error desconocido al subir');
@@ -3305,7 +3334,7 @@ const SecAnexos = ({data,onChange,s3,onPrev,onNext,onSave,token,userId,informeId
   const delI = id => {
     const item = bucket.find(i=>i.id===id);
     onChange({...data,[tab]:bucket.filter(i=>i.id!==id)});
-    borrarArchivoAnexo(item?.url, token);
+    borrarArchivoAnexo(item, token);
   };
   const handleSave = () => { onSave?.(); setSaved(true); setTimeout(()=>setSaved(false),2500); };
   const total = tabs.reduce((a,t)=>a+(data[t.id]||[]).length,0);
@@ -3362,9 +3391,9 @@ const SecAnexos = ({data,onChange,s3,onPrev,onNext,onSave,token,userId,informeId
             <div key={item.id} style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:9,overflow:"hidden"}}>
               <div style={{position:"relative",background:"#f5f5f5"}}>
                 {isPDF(item)
-                  ?<iframe src={item.url} title={item.name}
+                  ?<iframe src={urlDe(item)} title={item.name}
                       style={{width:"100%",height:200,border:"none",pointerEvents:"none",display:"block"}}/>
-                  :<img src={item.url} alt={item.caption}
+                  :<img src={urlDe(item)} alt={item.caption}
                       style={{width:"100%",height:"auto",maxHeight:260,objectFit:"contain",display:"block"}}/>
                 }
                 <button onClick={e=>{e.stopPropagation();delI(item.id);}} style={{position:"absolute",top:5,right:5,background:"rgba(0,0,0,.6)",border:"none",borderRadius:"50%",width:22,height:22,cursor:"pointer",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",zIndex:2}}>
@@ -3970,7 +3999,7 @@ const exportPDF = (cData, dniPerito='') => {
 
 // I-2: los datos del perito se proponen desde su perfil (nunca desde el
 // encargo) y, al exportar, se guardan en el perfil y en el expediente.
-const ExportModal = ({cData, perfil, onClose, onExported}) => {
+const ExportModal = ({cData, perfil, token, onClose, onExported}) => {
   const inicial = peritoDesdePerfil(perfil);
   const [dni,setDni]         = useState(inicial.dni);
   const [perito,setPerito]   = useState(inicial.nombre);
@@ -3983,14 +4012,15 @@ const ExportModal = ({cData, perfil, onClose, onExported}) => {
 
   const cDataWithPerito = () => ({...cData, encargo:{...cData.encargo, perito, telPerito, dniPerito:dni}});
 
-  const handlePDF = () => {
+  // DT-11: antes de exportar, cada archivo del bucket pasa a su enlace firmado.
+  const handlePDF = async () => {
     setErr('');
-    try{ exportPDF(cDataWithPerito(), dni); setPdfOk(true); setTimeout(()=>setPdfOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni}); }
+    try{ exportPDF(await firmarCaso(cDataWithPerito(), opcionesFirma(token)), dni); setPdfOk(true); setTimeout(()=>setPdfOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni}); }
     catch(e){ setErr('Error al generar PDF. Activa las ventanas emergentes del navegador.'); console.error(e); }
   };
   const handleWord = async () => {
     setWrdLoad(true); setErr('');
-    try{ await exportWord(cDataWithPerito()); setWrdOk(true); setTimeout(()=>setWrdOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni}); }
+    try{ await exportWord(await firmarCaso(cDataWithPerito(), opcionesFirma(token))); setWrdOk(true); setTimeout(()=>setWrdOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni}); }
     catch(e){ setErr('Error al generar Word.'); console.error(e); }
     setWrdLoad(false);
   };
@@ -4220,7 +4250,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
 
   const renderSec = () => {
     switch(sec){
-      case "informe": return <SecInforme enc={cData.encargo||{}} perfil={perfil} s1={cData.s1||{}} s2={cData.s2||{}} s3={cData.s3||{}} s4={cData.s4||{}} anexos={cData.anexos||{}} onGoTo={setSec}/>;
+      case "informe": return <SecInforme enc={cData.encargo||{}} perfil={perfil} s1={cData.s1||{}} s2={cData.s2||{}} s3={cData.s3||{}} s4={cData.s4||{}} anexos={cData.anexos||{}} onGoTo={setSec} token={token}/>;
       case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>onUpdate({...cData,encargo:enc})} onNext={()=>setSec("s1")} onSave={handleSave} scrollRef={contentRef}/>;
       case "s1": return <Sec1 data={cData.s1||{}} onChange={v=>upd("s1",v)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
       case "s2": return <Sec2 data={cData.s2||{}} onChange={v=>upd("s2",v)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
@@ -4512,7 +4542,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
         </div>}
       </div>
 
-      {exportOpen&&<ExportModal cData={cData} perfil={perfil} onClose={()=>setExportOpen(false)} onExported={onExported}/>}
+      {exportOpen&&<ExportModal cData={cData} perfil={perfil} token={token} onClose={()=>setExportOpen(false)} onExported={onExported}/>}
       <link rel="stylesheet" href={FONT}/>
       <style>{css}</style>
     </div>

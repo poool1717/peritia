@@ -1,7 +1,7 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
+**Última actualización:** 21 diciembre 2026 (DT-11 fase 1 — **la app ya sabe leer los anexos con enlaces firmados**, funcionando igual con el bucket público de hoy y con el privado de mañana. Sin cambios en Supabase. Ver "DT-11 fase 1" más abajo)
 
 **Anterior:** 9 octubre 2026 (sesión 30, revisión del primer informe de prueba — **el informe exportado ya no imprime errores de la IA ni se contradice**. Corregidos E1–E10 del informe de prueba 27603166: error de la API en 2.1, propuesta «0,00 €» frente a 2.470,00 €, inspección inventada en un expediente documental, «a la espera de presupuestos» con presupuestos adjuntos, «Don»/«La perita», asteriscos, anexos PDF en blanco, cabecera que tapaba títulos, DNI solo en el PDF. Nueva revisión antes de exportar con errores y avisos. Sin migraciones ni cambios de fórmulas. 639 tests. Rama `claude/prioridad-a-validacion-informe-prueba`, derivada de `claude/prioridad-a-validacion` (PR #24), sin PR. Ver «Sesión 30 — revisión del primer informe de prueba»)
 
@@ -28,6 +28,17 @@
 ---
 
 ## Estado actual
+
+### DT-11 fase 1 — código compatible con bucket público y privado
+
+**Qué hace.** Cada archivo de anexos guarda ahora su `path` (ruta en el bucket) además de `url`, y la app pide a Supabase un enlace temporal (firmado) para mostrarlo y exportarlo. Si no consigue firmar, usa la `url` de siempre, así que con el bucket público **nada cambia a la vista**. Cubre `anexos.*` y las facturas de la Sección 3 (`s3.facturas`, DT-13). Los expedientes antiguos no se tocan: la ruta se deduce de su dirección pública.
+- `lib/dominio/anexosAlmacen.js` (nuevo): `rutaAnexo`, `firmarRutas` (nunca lanza), `resolverUrl`, `rutasDeCaso`, `conUrlsResueltas`, `firmarCaso`.
+- `Peritia.jsx`: `useUrlsFirmadas` en la vista de Anexos y en la vista previa del informe; `ExportModal` firma el expediente antes de `exportPDF`/`exportWord` (esas dos funciones no cambian); «Extraer tabla» descarga la factura con enlace firmado; `borrarArchivoAnexo` acepta item o url.
+- `facturas.js`: una factura con solo `path` no se da por perdida.
+- 693 tests (antes 674): `tests/anexosAlmacen.test.js` y un test nuevo en `facturas.test.js`; se ajustó una guardia de `perito.test.js`.
+- **No se ha tocado Supabase.** En `docs/dt11/` hay dos borradores SQL **sin ejecutar** (cerrar el bucket y vuelta atrás).
+- **Pendiente (decisión de Pol y manual):** probar con el bucket aún público (ver foto, PDF, exportar Word/PDF); después fase 2 (cerrar el bucket) primero en el proyecto de test y luego en producción junto al paso a `main`; fase 4 (limpieza: migrar `url`→`path`, borrar archivos huérfanos al borrar un informe). Análisis completo en el documento «DT-11: acceso público al bucket de anexos».
+- Rama basada en la PR #25 (aún sin fusionar); la PR va dirigida a `test`.
 
 ### Sesión 30 — corrección de la revisión técnica (falsos positivos)
 
