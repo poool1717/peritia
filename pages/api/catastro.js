@@ -8,6 +8,8 @@
 // Solo cubre España (ámbito del Catastro; País Vasco y Navarra tienen catastro foral propio
 // y no responden a este servicio — se devuelve el error tal cual lo indique el Catastro).
 
+import { normalizarRC, parsearRCCOOR, parsearCPMRC, parsearDNPRC } from '../../lib/dominio/catastro.js';
+
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } }, maxDuration: 30 };
 
 const CATASTRO_BASE = 'https://ovc.catastro.meh.es';
@@ -34,12 +36,6 @@ const fetchJSON = async (url, ms = 12000) => {
   } finally { clearTimeout(t); }
 };
 
-// Extrae el contenido de la primera etiqueta <tag>...</tag> de un XML (tolerante, sin dependencias).
-const xmlTag = (xml, tag) => {
-  const m = xml.match(new RegExp(`<${tag}[^>]*>([^<]*)</${tag}>`, 'i'));
-  return m ? m[1].trim() : '';
-};
-
 const geocodificar = async (q) => {
   const nom = await fetchJSON(
     `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=es&q=${encodeURIComponent(q)}`
@@ -60,12 +56,16 @@ const consultaRCCOOR = async (lat, lng) => {
   const url = `${CATASTRO_BASE}/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${lng}&Coordenada_Y=${lat}`;
   const xml = await fetchText(url).catch(() => '');
   if (!xml) return { ok: false, error: 'No se pudo contactar con el servicio de coordenadas del Catastro.' };
-  const errDes = xmlTag(xml, 'des');
-  const pc1 = xmlTag(xml, 'pc1'), pc2 = xmlTag(xml, 'pc2');
-  if (!pc1 || !pc2) {
-    return { ok: false, error: errDes || 'El Catastro no encontró ninguna parcela en esas coordenadas (fuera de ámbito o dirección imprecisa).' };
-  }
-  return { ok: true, refCatastral: pc1 + pc2 };
+  const r = parsearRCCOOR(xml);
+  if (!r.ok) return { ok: false, error: r.error || 'El Catastro no encontró ninguna parcela en esas coordenadas (fuera de ámbito o dirección imprecisa).' };
+  return r;
+};
+
+// Referencia catastral -> coordenadas del centro de la parcela (para la captura del mapa)
+const consultaCPMRC = async (rc) => {
+  const url = `${CATASTRO_BASE}/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_CPMRC?Provincia=&Municipio=&SRS=EPSG:4326&RC=${encodeURIComponent(rc)}`;
+  const xml = await fetchText(url).catch(() => '');
+  return xml ? parsearCPMRC(xml) : { ok: false };
 };
 
 // Referencia catastral -> datos del inmueble (superficie construida, año, uso, dirección catastral)
@@ -73,12 +73,7 @@ const consultaDNPRC = async (rc) => {
   const url = `${CATASTRO_BASE}/ovcservweb/OVCSWLocalizacionRC/OVCCallejero.asmx/Consulta_DNPRC?Provincia=&Municipio=&RC=${encodeURIComponent(rc)}`;
   const xml = await fetchText(url).catch(() => '');
   if (!xml) return { ok: false };
-  const errDes = xmlTag(xml, 'des');
-  const sfc = xmlTag(xml, 'sfc'); // superficie construida (m²)
-  const ant = xmlTag(xml, 'ant'); // año de construcción / antigüedad
-  const luso = xmlTag(xml, 'luso'); // uso principal
-  if (!sfc && !ant && !luso) return { ok: false, error: errDes || '' };
-  return { ok: true, superficie: sfc ? parseInt(sfc, 10) : null, anoConstruccion: ant || null, uso: luso || null };
+  return parsearDNPRC(xml);
 };
 
 // Captura de la cartografía catastral (imagen PNG) centrada en el punto, como base64
@@ -102,37 +97,48 @@ const capturaWMS = async (lat, lng) => {
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
   try {
-    const { direccion = '', municipio = '', provincia = '', cp = '' } = req.body || {};
-    if (!direccion && !municipio) {
-      return res.status(200).json({ ok: false, error: 'Falta la dirección del lugar de intervención en los Datos del Encargo.' });
+    const { direccion = '', municipio = '', provincia = '', cp = '', refCatastral = '' } = req.body || {};
+    const rcDada = normalizarRC(refCatastral);
+    if (!rcDada && !direccion && !municipio) {
+      return res.status(200).json({ ok: false, error: 'Falta la referencia catastral o la dirección del lugar de intervención en los Datos del Encargo.' });
     }
 
-    const consultas = [
-      [direccion, cp, municipio, provincia].filter(Boolean).join(', '),
-      [municipio, provincia].filter(Boolean).join(', '),
-    ].filter(Boolean);
-    let punto = null;
-    for (const q of consultas) { punto = await geocodificar(q + ', España'); if (punto) break; }
-    if (!punto) {
-      return res.status(200).json({ ok: false, error: 'No se pudo localizar la dirección. Revisa el lugar de intervención en Datos del Encargo.' });
+    let rc = rcDada, punto = null;
+    if (rc) {
+      // Con la referencia del encargo no hace falta adivinar la parcela por coordenadas.
+      const c = await consultaCPMRC(rc.slice(0, 14));
+      if (c.ok) punto = { lat: c.lat, lng: c.lng };
+    } else {
+      const consultas = [
+        [direccion, cp, municipio, provincia].filter(Boolean).join(', '),
+        [municipio, provincia].filter(Boolean).join(', '),
+      ].filter(Boolean);
+      for (const q of consultas) { punto = await geocodificar(q + ', España'); if (punto) break; }
+      if (!punto) {
+        return res.status(200).json({ ok: false, error: 'No se pudo localizar la dirección. Revisa el lugar de intervención en Datos del Encargo.' });
+      }
+      const rccoor = await consultaRCCOOR(punto.lat, punto.lng);
+      if (!rccoor.ok) {
+        // Aun sin referencia catastral, se intenta al menos la captura de la cartografía por coordenadas.
+        const imagen = await capturaWMS(punto.lat, punto.lng);
+        return res.status(200).json({ ok: false, error: rccoor.error, imagen: imagen || null });
+      }
+      rc = rccoor.refCatastral;
     }
 
-    const rccoor = await consultaRCCOOR(punto.lat, punto.lng);
-    if (!rccoor.ok) {
-      // Aun sin referencia catastral, se intenta al menos la captura de la cartografía por coordenadas.
-      const imagen = await capturaWMS(punto.lat, punto.lng);
-      return res.status(200).json({ ok: false, error: rccoor.error, imagen: imagen || null });
-    }
-
-    const datos = await consultaDNPRC(rccoor.refCatastral).catch(() => ({ ok: false }));
-    const imagen = await capturaWMS(punto.lat, punto.lng);
+    const datos = await consultaDNPRC(rc).catch(() => ({ ok: false }));
+    const imagen = punto ? await capturaWMS(punto.lat, punto.lng) : null;
 
     return res.status(200).json({
       ok: true,
-      refCatastral: rccoor.refCatastral,
+      refCatastral: rc,
+      origenReferencia: rcDada ? 'encargo' : 'direccion',
+      varias: !!datos.varias,
+      unidades: datos.unidades || 0,
       superficie: datos.ok ? datos.superficie : null,
       anoConstruccion: datos.ok ? datos.anoConstruccion : null,
       uso: datos.ok ? datos.uso : null,
+      direccionCatastral: datos.ok ? datos.direccionCatastral : null,
       imagen: imagen || null,
       fuente: 'Sede Electrónica del Catastro (ovc.catastro.meh.es)',
     });

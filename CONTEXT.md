@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 21 diciembre 2026 (sesión 31, medición del tiempo por informe para el piloto — ver «Sesión 31» más abajo)
+**Última actualización:** 21 diciembre 2026 (Catastro: consulta por referencia del encargo, uso del inmueble y aviso de varios inmuebles — ver «Catastro» más abajo)
+
+**Anterior:** 21 diciembre 2026 (sesión 31, medición del tiempo por informe para el piloto — ver «Sesión 31» más abajo)
 
 **Anterior:** 21 diciembre 2026 (sesión 31, **recargar la página ya no cierra la sesión** (DT-03, mitad «persistencia»): se guarda en el navegador solo la llave de renovación y se restaura al abrir. Sin cambios en Supabase, cálculo ni baremo. 685 tests. Rama `claude/project-thread-6tou1g`, derivada de `test`, PR hacia `test`)
 
@@ -36,6 +38,14 @@
 ---
 
 ## Estado actual
+
+### Catastro — consulta más precisa (sin cambios de cálculo)
+- Si el encargo trae referencia catastral, la consulta la usa directamente en vez de adivinar la parcela por coordenadas de la dirección.
+- Se guarda también el uso del inmueble (`usoCatastral`) y se devuelve la dirección catastral.
+- Si la parcela tiene varios inmuebles, **no** se rellena superficie ni año: se pide la referencia de 20 caracteres.
+- Lectura de las respuestas en `lib/dominio/catastro.js`, con tests sobre XML simulados (`tests/catastro.test.js`).
+- **Sin verificar contra el servicio real:** el servidor del Catastro rechazó las conexiones desde el entorno de desarrollo. Probar en `test` con una dirección pública (nunca de un expediente real). `Consulta_CPMRC` (coordenadas por referencia) es la llamada más dudosa: si falla, solo se pierde la captura del mapa.
+- Solo datos no protegidos; titular y valor catastral requieren certificado y no se piden.
 
 ### Sesión 31 — medición del tiempo por informe (piloto)
 
