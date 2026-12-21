@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
+**Última actualización:** 21 diciembre 2026 (sesión 31, **recargar la página ya no cierra la sesión** (DT-03, mitad «persistencia»): se guarda en el navegador solo la llave de renovación y se restaura al abrir. Sin cambios en Supabase, cálculo ni baremo. 685 tests. Rama `claude/project-thread-6tou1g`, derivada de `test`, PR hacia `test`)
+
+**Anterior:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
 
 **Anterior:** 9 octubre 2026 (sesión 30, revisión del primer informe de prueba — **el informe exportado ya no imprime errores de la IA ni se contradice**. Corregidos E1–E10 del informe de prueba 27603166: error de la API en 2.1, propuesta «0,00 €» frente a 2.470,00 €, inspección inventada en un expediente documental, «a la espera de presupuestos» con presupuestos adjuntos, «Don»/«La perita», asteriscos, anexos PDF en blanco, cabecera que tapaba títulos, DNI solo en el PDF. Nueva revisión antes de exportar con errores y avisos. Sin migraciones ni cambios de fórmulas. 639 tests. Rama `claude/prioridad-a-validacion-informe-prueba`, derivada de `claude/prioridad-a-validacion` (PR #24), sin PR. Ver «Sesión 30 — revisión del primer informe de prueba»)
 
@@ -109,7 +111,7 @@
 **Revisión del código del flujo (lo que sí se pudo hacer).**
 - ✅ Todas las llamadas a la IA pasan por `callClaude`, que envía el token de sesión. Las 9 llevan su etiqueta de sección para el registro de coste.
 - ✅ El token se fija al entrar y se renueva solo antes de caducar (`applySession`, `renew`). La mitad "refresco" de DT-03 está resuelta, aunque su ficha no se había actualizado.
-- ⚠️ **Recargar la página sigue cerrando la sesión** (DT-03, mitad "persistencia"). Lo guardado no se pierde; lo no guardado, sí.
+- ✅ **Recargar la página ya no cierra la sesión** (DT-03, sesión 31): ver abajo. Lo no guardado sigue protegido solo por el aviso del navegador al recargar.
 
 **DT-13 — facturas de la Sección 3 (corregido, R-07).** Las facturas se guardaban solo en memoria. Al guardar el expediente se convertían en `{}`; al reabrirlo y exportar, el código tomaba ese `{}` por un archivo e **impedía generar el PDF o el Word**. Es el flujo del expediente real 01 (valoración por factura).
 - Ahora se suben a Storage al adjuntarlas y guardan su dirección, como las de Anexos.
@@ -500,6 +502,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Recargar la página cerraba la sesión (DT-03, sesión 31) | La sesión solo vivía en memoria | Se guarda en `localStorage` solo la llave de renovación (nunca contraseña ni token de acceso), separada por base de datos. Al abrir se canjea por una sesión nueva (`lib/dominio/sesionGuardada.js`); Supabase la rota en cada canje, así que `applySession` guarda la última. Cerrar sesión la borra; si la llave caduca o la cuenta está bloqueada se borra; sin red se conserva |
 | La revisión daba error de modalidad con negaciones («No se realizó inspección ocular») y con actuaciones de terceros («el fontanero acudió al domicilio») (sesión 30) | Se buscaban palabras sueltas en todo el texto | Análisis por frase: negación, quién actúa y en qué texto (`lib/dominio/revisionInforme.js`) |
 | La revisión daba error de indemnización con franquicias o IVA citados, decimales con punto, negaciones parciales y medios céntimos (sesión 30) | Se sumaban todos los importes del texto y se redondeaba distinto que la tabla | Solo el primer importe de cada perceptor, en céntimos impresos; lo dudoso es aviso |
 | La exportación quitaba asteriscos y guiones bajos del texto literal de la póliza (sesión 30) | Se aplicaba la limpieza de Markdown a la cobertura | La cobertura solo se escapa (`textoLiteralParaInforme`) |
