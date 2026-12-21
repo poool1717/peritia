@@ -43,6 +43,7 @@ peritia/
 │   │   ├── bloquesSeccion1.js ← qué pide la Sección 1 para darla por completa (peritación vs Instant Payment)
 │   │   ├── textosInforme.js ← textos del informe: errores de IA, Markdown, textos automáticos, formatos
 │   │   ├── anexosInforme.js ← cómo sale cada documento anexo (imagen, PDF citado o no disponible)
+│   │   ├── anexosAlmacen.js ← ruta de cada archivo del bucket y enlaces firmados (DT-11)
 │   │   └── revisionInforme.js ← revisión antes de exportar: errores confirmados y avisos
 │   ├── supabase/
 │   │   └── config.js        ← a qué base de datos se conecta cada despliegue (frontend y proxy)
