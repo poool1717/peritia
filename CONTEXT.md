@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
+**Última actualización:** 21 diciembre 2026 (sesión 31, decisiones P-29, P-30 y P-31 aplicadas — **la exportación se bloquea solo con dos errores; los PDF anexos se entregan por separado; la portada lleva total de daños e indemnización propuesta**. Detalle en «Sesión 31» más abajo. 685 tests.)
+
+**Anterior:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
 
 **Anterior:** 9 octubre 2026 (sesión 30, revisión del primer informe de prueba — **el informe exportado ya no imprime errores de la IA ni se contradice**. Corregidos E1–E10 del informe de prueba 27603166: error de la API en 2.1, propuesta «0,00 €» frente a 2.470,00 €, inspección inventada en un expediente documental, «a la espera de presupuestos» con presupuestos adjuntos, «Don»/«La perita», asteriscos, anexos PDF en blanco, cabecera que tapaba títulos, DNI solo en el PDF. Nueva revisión antes de exportar con errores y avisos. Sin migraciones ni cambios de fórmulas. 639 tests. Rama `claude/prioridad-a-validacion-informe-prueba`, derivada de `claude/prioridad-a-validacion` (PR #24), sin PR. Ver «Sesión 30 — revisión del primer informe de prueba»)
 
@@ -40,6 +42,15 @@
 - ✅ **Secundarios.** El aviso de anexo en PDF ya no obliga a abrir el panel al exportar; «Falta tu nombre de perito» solo si el perfil se leyó bien; el aviso de duplicado dice el criterio real; la vista previa limpia los textos como Word y PDF; abrir la Sección 4 de un expediente antiguo no lo reescribe solo por el formato de los millares.
 - ✅ **Aviso ambiguo de indemnización.** Cuando no se puede verificar el importe, el panel lo titula «No se ha podido verificar la propuesta de indemnización» (aviso naranja, código `indemnizacion_ambigua`); las discrepancias reales siguen siendo error con «La propuesta de indemnización no cuadra».
 - **Regresión:** 600 documentos (300 expedientes, Word y PDF) con los mismos importes que la rama anterior; frente a `test`, mismos importes salvo el estudio de capitales que I-1 quita en Instant Payment.
+
+### Sesión 31 — decisiones P-29, P-30 y P-31 (Pol: «sí, confirmado»)
+
+**Rama.** `claude/project-thread-39sbjv`, derivada de `claude/informe-prueba-falsos-positivos` (PR #25). PR hacia `test`.
+
+- ✅ **P-29 (opción B).** Solo dos errores impiden exportar: la propuesta de indemnización que contradice la tabla y un texto con inspección presencial en un expediente **documental**. Llevan `bloquea: true` en `revisarInforme`; el panel muestra un aviso rojo «Impide exportar», oculta «Exportar igualmente» y el modal de exportación no se abre. El resto de errores y todos los avisos no bloquean. Lo presencial dicho como documental sigue siendo error, pero no bloquea (no estaba en la propuesta).
+- ✅ **P-30 (opción B).** Los PDF no se incrustan: la ventana de exportación los lista para descargar y enviar junto al informe (`pdfsParaEntregar`), y la nota de Anexos dice «se entrega por separado». Opción A (pdf.js) queda para más adelante.
+- ✅ **P-31 (opción C).** La portada (pantalla, Word y PDF) muestra «Total de daños» e «Indemnización propuesta». No se cambia ninguna fórmula: son las cifras que ya calculaba el informe.
+- Tests: `tests/decisiones-p29-p30-p31.test.js` (11). Total 685.
 
 ### Sesión 30 — revisión del primer informe de prueba (E1–E10)
 
@@ -611,7 +622,8 @@ Datos hardcodeados:
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual del informe 27603166 en la app de test** (sesión 30): el panel de revisión debe marcar el texto de 1.1 («inspección ocular» en documental) y el aviso de los dos presupuestos con el mismo nombre; el informe ya no debe llevar el error de la API, ni «0,00 €», ni asteriscos.
 - [ ] **Prueba manual de la revisión corregida** (sesión 30): expediente documental con «el fontanero acudió al domicilio» en 2.1 (sin incidencia); propuesta editada con la franquicia entre paréntesis (sin incidencia); abrir la Sección 4 de un expediente antiguo sin tocar nada (no debe marcarse como modificado).
-- [ ] **Decidir P-29, P-30 y P-31** (`docs/OPEN_QUESTIONS.md`): qué errores bloquean la exportación, cómo se incorporan los PDF anexos y qué importe va en la portada.
+- [ ] **Prueba manual de P-29/P-30/P-31 en la app de test** (sesión 31): editar la propuesta de indemnización para que no cuadre y comprobar que no sale «Exportar igualmente»; con un presupuesto en PDF, comprobar que la ventana de exportación lo ofrece para descargar; comprobar la portada con una franquicia (dos cifras distintas).
+- [ ] **P-30 opción A (más adelante):** incrustar los PDF como imágenes (exige aprobar pdf.js, regla 4).
 - [ ] **DT-31:** comprobar en Microsoft Word real la cabecera duplicada del Word.
 - [x] Auto-relleno de concepto de garantía y franquicia en Sec3 desde encargo/póliza
 - [x] **Sección 4 renovada (sesión 5):**

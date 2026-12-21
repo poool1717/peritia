@@ -44,9 +44,9 @@
 | P-26 | ¿El baremo debe cubrir parquet, cubierta e incendio? | Catálogo de métodos de reparación | **Alta** |
 | P-27 | ¿Las facturas de la Sección 3 y las de la pestaña "Facturas" de Anexos son lo mismo? | DT-13, R-07 | Media |
 | P-28 | ¿"Extraer tabla" debe respetar las partidas que el perito edita mientras la IA trabaja? | DT-13, validación PR #23 | Media |
-| P-29 | ¿Qué errores de la revisión deben impedir exportar el informe? | DT-30, revisión antes de exportar | **Alta** |
-| P-30 | ¿Cómo se incorporan al informe los presupuestos y facturas en PDF? | DT-30 (E7) | **Alta** |
-| P-31 | ¿"Importe líquido siniestro" de la portada es el total de daños o la indemnización? | DT-30 (E2) | Media |
+| P-29 | ¿Qué errores de la revisión deben impedir exportar el informe? ✅ decidida (B) | DT-30, revisión antes de exportar | **Alta** |
+| P-30 | ¿Cómo se incorporan al informe los presupuestos y facturas en PDF? ✅ decidida (B) | DT-30 (E7) | **Alta** |
+| P-31 | ¿"Importe líquido siniestro" de la portada es el total de daños o la indemnización? ✅ decidida (C) | DT-30 (E2) | Media |
 
 ---
 
@@ -604,7 +604,7 @@ pendientes y ponen la sección en rojo; el perito puede "Exportar igualmente".
 Lo único que nunca sale en el informe, pase lo que pase, es un error técnico de
 la IA.
 
-**Propuesta para decidir:** bloquear la exportación (sin "Exportar igualmente")
+**Decisión (Pol, 21/12/2026): opción B, aplicada en la sesión 31.** Propuesta que se aprobó: bloquear la exportación (sin "Exportar igualmente")
 solo con dos errores: propuesta de indemnización que contradice la tabla y texto
 que describe una inspección presencial en un expediente documental. Son los dos
 que hacen que el informe diga algo falso. El resto, como ahora.
@@ -616,7 +616,7 @@ El navegador no puede imprimir el contenido de un PDF dentro de otro documento
 se citan en la lista de anexos: "Presupuesto 1: nombre.pdf — documento PDF que
 consta en el expediente; su contenido no se reproduce en este informe".
 
-Opciones: (a) convertir cada página del PDF en imagen al exportar, lo que exige
+**Decisión (Pol, 21/12/2026): opción B, aplicada en la sesión 31** (los PDF se descargan desde la ventana de exportación y se envían junto al informe; la opción A queda para más adelante). Opciones: (a) convertir cada página del PDF en imagen al exportar, lo que exige
 una librería nueva (pdf.js) y hay que aprobarla (regla 4 de CLAUDE.md); (b)
 entregar los PDF junto al informe, por separado; (c) pedir al perito que suba
 los presupuestos como imagen. Mientras no se decida, el perito los ve avisados en
@@ -624,7 +624,7 @@ la revisión.
 
 ## P-31 · ¿"Importe líquido siniestro" de la portada es el total de daños o la indemnización? — sesión 30
 
-La portada pone en "Importe líquido siniestro" el **total de daños** (valor
+**Decisión (Pol, 21/12/2026): opción C, aplicada en la sesión 31:** la portada muestra «Total de daños» e «Indemnización propuesta». Antes: la portada ponía en "Importe líquido siniestro" el **total de daños** (valor
 real de las partidas con cobertura), no la indemnización tras regla
 proporcional y franquicia. En el informe de prueba coinciden (franquicia 0, sin
 regla), pero no en general. No se ha cambiado: no consta cuál es el criterio
