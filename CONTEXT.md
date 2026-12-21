@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 21 diciembre 2026 (sesión 31, **recargar la página ya no cierra la sesión** (DT-03, mitad «persistencia»): se guarda en el navegador solo la llave de renovación y se restaura al abrir. Sin cambios en Supabase, cálculo ni baremo. 685 tests. Rama `claude/project-thread-6tou1g`, derivada de `test`, PR hacia `test`)
+**Última actualización:** 21 diciembre 2026 (sesión 31, medición del tiempo por informe para el piloto — ver «Sesión 31» más abajo)
+
+**Anterior:** 21 diciembre 2026 (sesión 31, **recargar la página ya no cierra la sesión** (DT-03, mitad «persistencia»): se guarda en el navegador solo la llave de renovación y se restaura al abrir. Sin cambios en Supabase, cálculo ni baremo. 685 tests. Rama `claude/project-thread-6tou1g`, derivada de `test`, PR hacia `test`)
 
 **Anterior:** 21 diciembre 2026 (DT-11 fase 1 — **la app ya sabe leer los anexos con enlaces firmados**, funcionando igual con el bucket público de hoy y con el privado de mañana. Sin cambios en Supabase. Ver "DT-11 fase 1" más abajo)
 
@@ -34,6 +36,16 @@
 ---
 
 ## Estado actual
+
+### Sesión 31 — medición del tiempo por informe (piloto)
+
+**Rama.** `claude/project-thread-ahoizy`, derivada de `test`, PR hacia `test`. Sin migración: todo vive en `encargo.medicion` (columna JSON que ya existe).
+
+**Qué se mide.** Cuando el perito pulsa «Extraer» con el PDF del encargo arranca el reloj (`inicio`). Cada vez que exporta (PDF o Word) se anota fecha y formato. Además se cuenta el **tiempo activo**: editor abierto, pestaña a la vista y ratón o teclado en uso (a los 2 minutos sin tocar nada se detiene). Se suma al expediente en cada cambio, al salir del editor y al exportar, sin guardados extra. La ventana de exportación muestra el tiempo de trabajo registrado.
+
+**Para el análisis.** `resumenMedicion(caso)` en `lib/dominio/medicion.js` devuelve tiempo transcurrido (inicio → primera exportación), tiempo activo y las correcciones sobre lo que propuso la IA (campos del encargo cambiados, partidas modificadas/eliminadas/añadidas), apoyándose en la trazabilidad I-10. Todavía no hay pantalla de resultados.
+
+**Límites conocidos.** Los expedientes anteriores no tienen medición (se distinguen: `medido: false`). Si el perito cierra la pestaña sin salir del editor, se pierden los últimos segundos sin guardar. El tiempo activo no distingue si el perito está leyendo o trabajando; solo que hay actividad. Sin cambios en cálculos, baremos ni indemnizaciones. Tests: 696.
 
 ### DT-11 fase 1 — código compatible con bucket público y privado
 
