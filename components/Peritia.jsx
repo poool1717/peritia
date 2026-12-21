@@ -1870,11 +1870,11 @@ const Sec1 = ({data,onChange,enc,onTokens,onNext,onSave,onAutoAnexo,scrollRef}) 
   // Consulta automática al Catastro: dirección -> referencia, superficie, año + captura de cartografía
   const consultarCatastro = async () => {
     setCatErr(""); setCatOk(false);
-    if(!enc.lugarIntervencion && !enc.municipio){ setCatErr("Falta la dirección del lugar de intervención en los Datos del Encargo."); return; }
+    if(!enc.lugarIntervencion && !enc.municipio && !data.refCatastral){ setCatErr("Falta la referencia catastral o la dirección del lugar de intervención en los Datos del Encargo."); return; }
     setCatLoad(true);
     const r = await fetch('/api/catastro', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({direccion:enc.lugarIntervencion||"",municipio:enc.municipio||"",provincia:enc.provincia||"",cp:enc.codigoPostal||""})
+      body:JSON.stringify({direccion:enc.lugarIntervencion||"",municipio:enc.municipio||"",provincia:enc.provincia||"",cp:enc.codigoPostal||"",refCatastral:data.refCatastral||""})
     }).then(r=>r.json()).catch(()=>({ok:false,error:"Error de conexión con el Catastro."}));
     setCatLoad(false);
     if(!r || (!r.ok && !r.imagen)){ setCatErr(r?.error||"No se pudieron obtener datos del Catastro."); return; }
@@ -1883,9 +1883,11 @@ const Sec1 = ({data,onChange,enc,onTokens,onNext,onSave,onAutoAnexo,scrollRef}) 
       if(r.refCatastral) patch.refCatastral = r.refCatastral;
       if(r.superficie) patch.superficieConstruida = String(r.superficie);
       if(r.anoConstruccion) patch.anoConstruccion = String(r.anoConstruccion);
+      if(r.uso) patch.usoCatastral = r.uso;
     }
     if(Object.keys(patch).length) onChange({...data,...patch});
     if(!r.ok) setCatErr(r.error||"No se encontraron datos catastrales para esta dirección.");
+    else if(r.varias) setCatErr(`El Catastro devuelve ${r.unidades} inmuebles en esta parcela. No he rellenado superficie ni año: escribe en «Referencia Catastral» la de 20 caracteres del inmueble asegurado y vuelve a consultar.`);
     if(r.imagen && onAutoAnexo){
       try { await onAutoAnexo("catastro", r.imagen, `catastro-${(r.refCatastral||enc.numReferencia||'captura')}.png`, "Documento"); setCatOk(true); }
       catch(e){ setCatErr(prev=>[prev,"No se pudo adjuntar la captura a Anexos: "+e.message].filter(Boolean).join(' · ')); }
