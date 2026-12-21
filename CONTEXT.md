@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 21 diciembre 2026 (Catastro: consulta por referencia del encargo, uso del inmueble y aviso de varios inmuebles — ver «Catastro» más abajo)
+**Última actualización:** 21 diciembre 2026 (sesión 32, **nueva pantalla de Inicio y arreglos para móvil** (fase A del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 759 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+
+**Anterior:** 21 diciembre 2026 (Catastro: consulta por referencia del encargo, uso del inmueble y aviso de varios inmuebles — ver «Catastro» más abajo)
 
 **Anterior:** 21 diciembre 2026 (sesión 31, medición del tiempo por informe para el piloto — ver «Sesión 31» más abajo)
 
@@ -38,6 +40,13 @@
 ---
 
 ## Estado actual
+
+### Sesión 32 — Inicio nuevo y adaptación a móvil (fase A del rediseño)
+- **Inicio:** saludo, «Continúa donde lo dejaste», tiempo medio de trabajo por informe (solo si hay informes terminados con medición; no se dice «ahorrado» porque falta el dato de partida), búsqueda única, botones por estado y tarjetas grandes con «Empezar / Continuar / Revisar / Abrir». La tabla sigue en «Ver como tabla».
+- **Sin menú lateral en Inicio:** Admin y Salir pasan a la cabecera. El editor conserva el suyo.
+- El botón de cada expediente abre el editor en la pantalla que toca. Reglas en `lib/dominio/panelInicio.js`. «Sección hecha» sigue siendo la regla de siempre (más de dos datos guardados), que es aproximada.
+- **Comprobado** con datos simulados en 320, 360, 390, 768, 844, 1024, 1440 y 1920 px. Falta probarlo en un teléfono de verdad.
+- **Fases siguientes:** B (nuevo encargo), C (redactar), D (exportar y tamaño de letra).
 
 ### Catastro — consulta más precisa (sin cambios de cálculo)
 - Si el encargo trae referencia catastral, la consulta la usa directamente en vez de adivinar la parcela por coordenadas de la dirección.
@@ -548,6 +557,8 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| En el móvil no se veían «Pendientes» ni «Exportar» en el editor (sesión 32) | La altura fija de 50 px de la barra superior, escrita en el propio elemento, anulaba la regla de móvil | La regla de móvil usa `!important`; el consumo de API se oculta en móvil |
+| En el móvil, «Siguiente» quedaba cortado en las Secciones 2, 3, 4 y Anexos (sesión 32) | Tres botones en una sola fila | En móvil se apilan a todo el ancho |
 | Recargar la página cerraba la sesión (DT-03, sesión 31) | La sesión solo vivía en memoria | Se guarda en `localStorage` solo la llave de renovación (nunca contraseña ni token de acceso), separada por base de datos. Al abrir se canjea por una sesión nueva (`lib/dominio/sesionGuardada.js`); Supabase la rota en cada canje, así que `applySession` guarda la última. Cerrar sesión la borra; si la llave caduca o la cuenta está bloqueada se borra; sin red se conserva |
 | La revisión daba error de modalidad con negaciones («No se realizó inspección ocular») y con actuaciones de terceros («el fontanero acudió al domicilio») (sesión 30) | Se buscaban palabras sueltas en todo el texto | Análisis por frase: negación, quién actúa y en qué texto (`lib/dominio/revisionInforme.js`) |
 | La revisión daba error de indemnización con franquicias o IVA citados, decimales con punto, negaciones parciales y medios céntimos (sesión 30) | Se sumaban todos los importes del texto y se redondeaba distinto que la tabla | Solo el primer importe de cada perceptor, en céntimos impresos; lo dudoso es aviso |
@@ -658,6 +669,8 @@ Datos hardcodeados:
 ## Próximos pasos pendientes (roadmap)
 
 ### Corto plazo (próxima sesión)
+- [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
+- [ ] **Partidas de la Sección 3 en tarjetas en móvil:** hoy la tabla se desliza de lado.
 - [ ] **Prueba manual del informe 27603166 en la app de test** (sesión 30): el panel de revisión debe marcar el texto de 1.1 («inspección ocular» en documental) y el aviso de los dos presupuestos con el mismo nombre; el informe ya no debe llevar el error de la API, ni «0,00 €», ni asteriscos.
 - [ ] **Prueba manual de la revisión corregida** (sesión 30): expediente documental con «el fontanero acudió al domicilio» en 2.1 (sin incidencia); propuesta editada con la franquicia entre paréntesis (sin incidencia); abrir la Sección 4 de un expediente antiguo sin tocar nada (no debe marcarse como modificado).
 - [ ] **Prueba manual de P-29/P-30/P-31 en la app de test** (sesión 31): editar la propuesta de indemnización para que no cuadre y comprobar que no sale «Exportar igualmente»; con un presupuesto en PDF, comprobar que la ventana de exportación lo ofrece para descargar; comprobar la portada con una franquicia (dos cifras distintas).

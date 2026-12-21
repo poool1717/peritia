@@ -28,6 +28,7 @@ import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } fro
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
 import { huellaTabla, aplicarTablaIA, mensajeTrasTablaIA } from "../lib/dominio/tablaIA.js";
+import { seccionesHechas, estadoExpediente, siguientePaso, coincideBusqueda, masRecientePrimero, expedienteParaContinuar, tiempoMedioTerminados, saludo } from "../lib/dominio/panelInicio.js";
 import { estadosSeccion1, etiquetasSeccion1 } from "../lib/dominio/bloquesSeccion1.js";
 import {
   esErrorIA, mensajeErrorIA, respuestaTextoIA, textoParaInforme, textoLiteralParaInforme, limpiarMarkdown, escaparHTML, textoInstantPorDefecto, fraseEmision,
@@ -324,12 +325,64 @@ const css = `
     td input,td select{font-size:13px!important}
     .tbl-scroll{display:block;overflow-x:auto}
     ::-webkit-scrollbar{width:8px}
-    .editor-topbar{flex-wrap:wrap;height:auto;padding:8px 12px}
-    .editor-actions{width:100%;justify-content:flex-end;margin-top:6px}
+    .editor-topbar{flex-wrap:wrap;height:auto!important;padding:8px 12px!important}
+    .editor-topbar button{min-height:40px}
+    .editor-actions{width:100%;justify-content:flex-end;flex-wrap:wrap;gap:8px!important}
+    .editor-consumo{display:none}
+    .editor-content{padding:20px 16px 72px!important}
+    .nav-bottom,.nav-bottom-main,.upload-actions,.upload-actions-main{flex-direction:column-reverse;align-items:stretch!important;gap:10px!important}
+    .nav-bottom button,.upload-actions button{width:100%!important;min-height:48px}
+    .upload-wrap{padding:28px 18px!important}
+    .test-badge{padding:5px 10px!important;font-size:11px!important;left:8px!important;bottom:8px!important}
     .grid2,.grid3{grid-template-columns:1fr!important}
     .dash-table-wrap{display:none!important}
     .dash-cards{display:flex!important}
-    .dash-mobile-filterbar{display:flex!important}
+    .dash-solo-ancho{display:none!important}
+  }
+  /* Pantalla de Inicio: textos y botones grandes, una acción clara por expediente */
+  .btn-g{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:9px;
+    border:2px solid ${C.accent};background:${C.white};color:${C.accent};font:700 16px 'DM Sans',sans-serif;cursor:pointer;text-align:center}
+  .btn-g:hover{background:${C.accentLight}}
+  .btn-g.p{background:${C.accent};color:#fff}
+  .btn-g.p:hover{background:#85191D}
+  .btn-g.n{background:${C.tag};border-color:${C.tag};color:${C.ink}}
+  .btn-g.n:hover{border-color:${C.muted}}
+  .dash-top{background:${C.sidebar};color:#fff;padding:10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dash-top button{background:rgba(255,255,255,.12);border:none;border-radius:9px;color:#fff;min-height:44px;padding:8px 16px;
+    font:600 15px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  .dash-top button:hover{background:rgba(255,255,255,.22)}
+  .dash-mail{font-size:14px;color:rgba(255,255,255,.75);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .dash-main{max-width:1180px;width:100%;margin:0 auto;padding:28px 24px 80px}
+  .dash-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .dash-hero{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+  .dash-sigue{flex:3 1 420px;min-width:0;background:${C.white};border:1px solid ${C.border};border-left:6px solid ${C.accent};border-radius:10px;
+    padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .dash-tiempo{flex:1 1 240px;min-width:0;background:${C.greenBg};border:1px solid #BFE5D2;border-radius:10px;padding:20px 24px}
+  .dash-filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .dash-buscar{flex:1 1 280px;min-width:0;position:relative}
+  .dash-buscar input{width:100%;min-height:48px;padding:10px 14px 10px 44px;border:1.5px solid ${C.muted};border-radius:9px;font-size:16px;background:${C.white}}
+  .dash-chip{min-height:44px;padding:8px 16px;border-radius:24px;border:1.5px solid ${C.border};background:${C.white};color:${C.ink};
+    font:600 15px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  .dash-chip[aria-pressed=true]{background:${C.ink};border-color:${C.ink};color:#fff}
+  .dash-case{background:${C.white};border:1px solid ${C.border};border-radius:10px;padding:16px 18px;display:grid;
+    grid-template-columns:48px minmax(0,1fr) 190px 150px 44px;gap:16px;align-items:center;cursor:pointer}
+  .dash-case:hover{border-color:${C.muted}}
+  .dash-case .btn-g{width:100%;padding:10px 12px}
+  .dash-borrar{width:44px;height:44px;border-radius:9px;border:1px solid ${C.border};background:none;color:${C.muted};cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center}
+  .dash-borrar:hover{color:${C.red};border-color:${C.red}}
+  @media(max-width:899px){
+    .dash-case{grid-template-columns:48px minmax(0,1fr) 44px}
+    .dash-case .d-estado{grid-column:1/-1;grid-row:2}
+    .dash-case .d-accion{grid-column:1/-1;grid-row:3}
+    .dash-case .d-borrar{grid-column:3;grid-row:1}
+  }
+  @media(max-width:767px){
+    .dash-top{padding:10px 16px}
+    .dash-mail{display:none}
+    .dash-main{padding:20px 16px 80px}
+    .dash-head .btn-g,.dash-sigue .btn-g{width:100%}
+    .dash-sigue,.dash-tiempo{padding:18px}
   }
   .sidebar-backdrop{display:none}
   .sidebar-close{display:none}
@@ -560,7 +613,7 @@ const Block = ({title,badge,done,summary,children}) => {
           <span style={{fontSize:open?13.5:12.5,fontWeight:700,color:C.accent,textTransform:"uppercase",
             letterSpacing:".05em",transition:"font-size .18s ease"}}>
             {title}
-            {badge&&<span style={{marginLeft:8,fontSize:10.5,fontWeight:700,letterSpacing:".04em",padding:"2px 7px",
+            {badge&&" "}{badge&&<span style={{display:"inline-block",marginLeft:4,fontSize:10.5,fontWeight:700,letterSpacing:".04em",padding:"2px 7px",
               borderRadius:5,background:C.planoLight,color:C.plano,textTransform:"none"}}>{badge}</span>}
           </span>
           <span style={{marginLeft:"auto",display:"inline-flex",alignItems:"center",gap:4,
@@ -692,12 +745,12 @@ const VoiceBox = ({value,onChange,onImprove,improving,onApply,applied,placeholde
 
 // ─── NAV BOTTOM ──────────────────────────────────────────────────────────────
 const NavBottom = ({onPrev,onNext,onSave,saving,saved,prevLabel,nextLabel}) => (
-  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+  <div className="nav-bottom" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,
     marginTop:32,marginBottom:24,paddingTop:16,borderTop:`1px solid ${C.border}`}}>
     <div>
       {onPrev&&<Btn ghost onClick={onPrev}><ChevronLeft size={14}/>{prevLabel||"Anterior"}</Btn>}
     </div>
-    <div style={{display:"flex",gap:10}}>
+    <div className="nav-bottom-main" style={{display:"flex",gap:10}}>
       {onSave&&<Btn ghost onClick={onSave} disabled={saving}>
         {saving?<><Spin/>Guardando…</>:saved?<><Check size={13} style={{color:C.green}}/>Guardado</>:<><Save size={13}/>Guardar cambios</>}
       </Btn>}
@@ -829,8 +882,14 @@ const fmtUpdated = v => {
 };
 const DASH_FILTERS_EMPTY = {asegurado:"",compania:"",numReferencia:"",ramo:"",tipo:"",provincia:"",estado:"",progreso:"",updatedAt:""};
 
-const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOpen,setSidebarOpen,onAdmin}) => {
-  const [dashView,setDashView] = useState("tabla");
+// Nombre llano de cada estado (el valor interno no cambia).
+const ESTADO_LABEL = {"En curso":"En curso","Pendiente revisión":"Por revisar","Finalizado":"Terminado","Sin guardar":"Sin guardar"};
+const ESTADO_ICONO = {"En curso":FileText,"Pendiente revisión":Eye,"Finalizado":Check,"Sin guardar":AlertTriangle};
+const NOMBRE_SECCION = Object.fromEntries(SECCIONES.map(s=>[s.id,s.label]));
+
+const Dashboard = ({cases,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,onAdmin}) => {
+  const [dashView,setDashView] = useState("tarjetas");
+  const [busqueda,setBusqueda] = useState("");
   const [filters,setFilters] = useState(DASH_FILTERS_EMPTY);
   const [sortCol,setSortCol] = useState(null);
   const [sortDir,setSortDir] = useState("asc");
@@ -838,12 +897,12 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
   const setF = (k,v) => setFilters(p=>({...p,[k]:v}));
   const toggleSort = col => { if(sortCol===col) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortCol(col); setSortDir("asc"); } };
 
-  const rows = cases.map(cas=>{
+  const rows = masRecientePrimero(cases).map(cas=>{
     const e=cas.encargo||{};
-    const done=[cas.s1,cas.s2,cas.s3,cas.s4].filter(s=>s&&Object.keys(s).length>2).length;
-    // C-3: un expediente que aún no existe en la base de datos se ve como tal.
-    const estado = !cas._sbId?"Sin guardar":cas.estado==="exportado"?"Finalizado":(done===4?"Pendiente revisión":"En curso");
-    return {cas,e,done,estado};
+    const hechas=seccionesHechas(cas);
+    const done=hechas.filter(Boolean).length;
+    const estado=estadoExpediente(cas);
+    return {cas,e,done,hechas,estado};
   });
   const compOptions = [...new Set(rows.map(r=>r.e.compania).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
   const ramoOptions = [...new Set(rows.map(r=>r.e.ramo).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
@@ -851,6 +910,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
 
   const filtered = rows.filter(r=>{
     const f=filters;
+    if(!coincideBusqueda(r.cas,busqueda)) return false;
     if(f.asegurado && !(r.e.asegurado||"").toLowerCase().includes(f.asegurado.toLowerCase())) return false;
     if(f.compania && r.e.compania!==f.compania) return false;
     if(f.numReferencia && !(r.e.numReferencia||"").toLowerCase().includes(f.numReferencia.toLowerCase())) return false;
@@ -873,7 +933,15 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
     return sortDir==="asc"?cmp:-cmp;
   }) : filtered;
   const filtersActive = Object.values(filters).some(Boolean);
-  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  // El estado se elige con los botones de la vista principal: no cuenta como «más filtros».
+  const activeFilterCount = Object.entries(filters).filter(([k,v])=>v&&k!=="estado").length;
+  const porEstado = est => rows.filter(r=>r.estado===est).length;
+  const enMarcha = expedienteParaContinuar(cases);
+  const pasoEnMarcha = enMarcha&&siguientePaso(enMarcha);
+  const tiempo = tiempoMedioTerminados(cases);
+  const abrir = cas => onOpen(cas, siguientePaso(cas).seccion);
+  const borrar = (ev,cas) => { ev.stopPropagation(); if(confirm("¿Eliminar este encargo?")) onDelete(cas.id); };
+  const quitarFiltros = () => { setFilters(DASH_FILTERS_EMPTY); setBusqueda(""); };
 
   const SortTh = ({col,label,align}) => (
     <th onClick={()=>toggleSort(col)} style={{padding:"8px 10px",textAlign:align||"left",color:"rgba(255,255,255,.85)",
@@ -885,110 +953,68 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
   const filterInpStyle = {width:"100%",padding:"5px 7px",border:`1px solid ${C.border}`,borderRadius:6,fontSize:13.5,fontFamily:"inherit",outline:"none"};
 
   return (
-    <div style={{minHeight:"100vh",display:"flex",background:C.bg}}>
+    <div style={{minHeight:"100vh",background:C.bg}}>
+      <header className="dash-top">
+        <Logo/>
+        <div style={{flex:1}}/>
+        <span className="dash-mail">{user?.email}</span>
+        {onAdmin&&<button onClick={onAdmin}><Shield size={16}/>Admin</button>}
+        <button onClick={onSignOut}>Salir</button>
+      </header>
 
-      {/* SIDEBAR */}
-      {sidebarOpen&&<div className="sidebar-backdrop" onClick={()=>setSidebarOpen(false)}/>}
-      <div className={sidebarOpen?"app-sidebar sb-open":"app-sidebar"} style={{width:sidebarOpen?220:0,background:C.sidebar,flexShrink:0,overflow:"hidden",
-        transition:"width .2s ease",display:"flex",flexDirection:"column"}}>
-        {sidebarOpen&&<>
-          <div style={{padding:"22px 16px 10px",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-            <Logo/>
-            <button className="sidebar-close" onClick={()=>setSidebarOpen(false)} aria-label="Cerrar menú"
-              style={{background:"rgba(255,255,255,.1)",border:"none",borderRadius:6,padding:5,cursor:"pointer",color:"#fff",alignItems:"center",justifyContent:"center"}}>
-              <X size={14}/>
-            </button>
-          </div>
-          <div style={{height:1,background:"rgba(255,255,255,.07)",margin:"0 16px 10px"}}/>
-          <div style={{padding:"4px 8px",flex:1}}>
-            <button onClick={onNew} style={{width:"100%",display:"flex",alignItems:"center",gap:8,
-              padding:"9px 12px",background:C.accent,color:"#fff",border:"none",borderRadius:9,
-              cursor:"pointer",fontSize:14,fontWeight:600,fontFamily:"inherit",marginBottom:14}}>
-              <Plus size={13}/>Nuevo encargo
-            </button>
-            <div style={{fontSize:12,fontWeight:700,color:"rgba(255,255,255,.35)",textTransform:"uppercase",letterSpacing:".06em",marginBottom:6,padding:"0 2px"}}>Vista</div>
-            <div style={{display:"flex",background:"rgba(255,255,255,.07)",borderRadius:9,padding:2,gap:2}}>
-              {[["tabla","Tabla"],["tarjetas","Tarjetas"]].map(([v,l])=>(
-                <button key={v} onClick={()=>setDashView(v)} style={{flex:1,padding:"6px 0",borderRadius:7,border:"none",cursor:"pointer",
-                  background:dashView===v?C.accent:"transparent",color:dashView===v?"#fff":"rgba(255,255,255,.5)",
-                  fontSize:13,fontWeight:600,fontFamily:"inherit"}}>{l}</button>
-              ))}
-            </div>
-          </div>
-          <div style={{padding:"12px 16px",borderTop:"1px solid rgba(255,255,255,.07)",fontSize:13,color:"rgba(255,255,255,.4)"}}>
-            {onAdmin&&<button onClick={onAdmin} style={{width:"100%",display:"flex",alignItems:"center",gap:8,
-              padding:"8px 10px",marginBottom:10,background:"rgba(255,255,255,.07)",color:"#fff",border:"none",borderRadius:9,
-              cursor:"pointer",fontSize:14,fontWeight:600,fontFamily:"inherit"}}>
-              <Shield size={13}/>Panel de administración
-            </button>}
-            <div style={{marginBottom:6,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{user?.email}</div>
-            <button onClick={onSignOut} style={{background:"none",border:"none",cursor:"pointer",
-              color:"rgba(255,255,255,.35)",fontSize:13,fontFamily:"inherit",padding:0}}>
-              Cerrar sesión
-            </button>
-          </div>
-        </>}
-      </div>
-
-      {/* MAIN */}
-      <div style={{flex:1,overflowY:"auto",display:"flex",flexDirection:"column"}}>
-
-        {/* TOPBAR */}
-        <div style={{background:C.accent,padding:"9px 16px",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
-          {!sidebarOpen&&<button onClick={()=>setSidebarOpen(true)} title="Mostrar menú" aria-label="Mostrar menú"
-            style={{width:28,height:28,borderRadius:9,background:"rgba(255,255,255,.16)",border:"none",
-              cursor:"pointer",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",
-              flexShrink:0,transition:"background .15s"}}
-            onMouseEnter={ev=>ev.currentTarget.style.background="rgba(255,255,255,.28)"}
-            onMouseLeave={ev=>ev.currentTarget.style.background="rgba(255,255,255,.16)"}>
-            <ChevronRight size={13}/>
-          </button>}
-          <span style={{fontFamily:"'DM Sans',sans-serif",fontWeight:700,letterSpacing:"-0.02em",fontSize:17,color:"rgba(255,255,255,.9)"}}>
-            PERIT<span style={{color:"rgba(255,255,255,.55)"}}>.IA</span>
-          </span>
-          <div style={{flex:1}}/>
-          {!sidebarOpen&&<>
-            <span style={{fontSize:13,color:"rgba(255,255,255,.5)"}}>{user?.email}</span>
-            <button onClick={onNew} style={{background:"rgba(255,255,255,.15)",border:"none",borderRadius:6,
-              padding:"5px 12px",cursor:"pointer",color:"#fff",fontSize:14,fontWeight:600,fontFamily:"inherit",
-              display:"flex",alignItems:"center",gap:5}}>
-              <Plus size={12}/>Nuevo
-            </button>
-            {onAdmin&&<button onClick={onAdmin} title="Panel de administración" aria-label="Panel de administración" style={{background:"rgba(255,255,255,.15)",border:"none",borderRadius:6,
-              padding:"5px 10px",cursor:"pointer",color:"#fff",fontSize:14,fontWeight:600,fontFamily:"inherit",
-              display:"flex",alignItems:"center",gap:5}}>
-              <Shield size={12}/>Admin
-            </button>}
-            <button onClick={onSignOut} style={{background:"none",border:"none",cursor:"pointer",
-              color:"rgba(255,255,255,.4)",fontSize:13,fontFamily:"inherit"}}>Salir</button>
-          </>}
-        </div>
-
-        {/* CONTENT */}
-        <div style={{maxWidth:dashView==="tabla"?1320:860,margin:"0 auto",padding:"28px 24px",width:"100%",boxSizing:"border-box"}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:28}}>
+      <main className="dash-main">
+          <div className="dash-head">
             <div>
-              <div style={{fontFamily:"'DM Sans',sans-serif",fontSize:11,fontWeight:700,letterSpacing:"0.12em",textTransform:"uppercase",color:C.muted,marginBottom:2}}>Panel de control</div>
-              <h1 style={{fontFamily:"'DM Sans',sans-serif",fontSize:28,fontWeight:600,color:C.ink,marginBottom:4}}>Mis Encargos</h1>
-              <p style={{color:C.muted,fontSize:15}}>{cases.length} expediente{cases.length!==1?"s":""}</p>
+              <h1 style={{fontSize:30,fontWeight:600,color:C.ink,lineHeight:1.2}}>{saludo(perfil?.nombre,new Date().getHours())}</h1>
+              <p style={{color:C.muted,fontSize:17,marginTop:4}}>{cases.length} expediente{cases.length!==1?"s":""}{porEstado("Pendiente revisión")>0&&` · ${porEstado("Pendiente revisión")} por revisar`}</p>
             </div>
-            <Btn primary onClick={onNew}><Plus size={14}/>Nuevo Encargo</Btn>
+            {cases.length>0&&<button className="btn-g p" onClick={onNew}><Plus size={20}/>Nuevo encargo</button>}
           </div>
-          {loading&&<div style={{textAlign:"center",padding:40,color:C.muted,fontSize:15}}>Cargando encargos…</div>}
+          {loading&&<div style={{textAlign:"center",padding:40,color:C.muted,fontSize:17}}>Cargando encargos…</div>}
           {!loading&&cases.length===0&&
-            <Card s={{textAlign:"center",padding:"60px 40px"}}>
-              <Building2 size={44} style={{color:C.border,marginBottom:14}}/>
-              <h3 style={{fontFamily:"'DM Sans',sans-serif",fontSize:22,fontWeight:600,marginBottom:8}}>Sin encargos todavía</h3>
-              <p style={{color:C.muted,fontSize:15,marginBottom:20}}>Sube el PDF del encargo para comenzar</p>
-              <Btn primary onClick={onNew}><Plus size={14}/>Crear primer encargo</Btn>
+            <Card s={{textAlign:"center",padding:"48px 24px"}}>
+              <Building2 size={48} style={{color:C.muted,marginBottom:14}}/>
+              <h2 style={{fontSize:24,fontWeight:600,marginBottom:8}}>Sin encargos todavía</h2>
+              <p style={{color:C.muted,fontSize:17,marginBottom:20}}>Sube el PDF del encargo para comenzar</p>
+              <button className="btn-g p" onClick={onNew}><Plus size={20}/>Crear primer encargo</button>
             </Card>
           }
+
+          {!loading&&(enMarcha||tiempo)&&<div className="dash-hero">
+            {enMarcha&&<section className="dash-sigue">
+              <div style={{flex:"1 1 260px",minWidth:0}}>
+                <div style={{fontSize:14,fontWeight:700,color:C.accent}}>Continúa donde lo dejaste</div>
+                <h2 style={{fontSize:22,fontWeight:600,margin:"4px 0",overflowWrap:"anywhere"}}>{enMarcha.encargo?.asegurado||"Sin asegurado"}</h2>
+                <p style={{fontSize:16,color:C.muted}}>{pasoEnMarcha.seccion==="informe"?"Ya puedes revisar el informe":<>Sigue por: <b style={{color:C.ink}}>{NOMBRE_SECCION[pasoEnMarcha.seccion]}</b></>}</p>
+              </div>
+              <button className="btn-g p" onClick={()=>abrir(enMarcha)}>{pasoEnMarcha.accion}<ChevronRight size={20}/></button>
+            </section>}
+            {tiempo&&<section className="dash-tiempo">
+              <div style={{fontSize:14,fontWeight:700,color:C.green,display:"flex",alignItems:"center",gap:7}}><Clock size={16}/>Tiempo medio por informe</div>
+              <div style={{fontSize:30,fontWeight:700,color:C.green,fontVariantNumeric:"tabular-nums",margin:"2px 0"}}>{formatoDuracion(tiempo.segundos)}</div>
+              <p style={{fontSize:15,color:C.ink}}>de trabajo, en {tiempo.informes} informe{tiempo.informes!==1?"s":""} terminado{tiempo.informes!==1?"s":""}</p>
+            </section>}
+          </div>}
+
+          {!loading&&cases.length>0&&<div className="dash-filtros">
+            <div className="dash-buscar">
+              <Search size={20} style={{position:"absolute",left:14,top:"50%",transform:"translateY(-50%)",color:C.muted,pointerEvents:"none"}}/>
+              <input type="search" aria-label="Buscar expediente" placeholder="Nombre, referencia o compañía" value={busqueda} onChange={ev=>setBusqueda(ev.target.value)}/>
+            </div>
+            {["","Pendiente revisión","En curso","Finalizado","Sin guardar"].filter(est=>est!=="Sin guardar"||porEstado(est)>0||filters.estado===est).map(est=>(
+              <button key={est} className="dash-chip" aria-pressed={filters.estado===est} onClick={()=>setF("estado",est)}>
+                {est?ESTADO_LABEL[est]:"Todos"} <span style={{fontVariantNumeric:"tabular-nums",opacity:.75}}>{est?porEstado(est):cases.length}</span>
+              </button>
+            ))}
+            <button className="dash-chip" onClick={()=>setMobileFiltersOpen(true)}><List size={16}/>Más filtros{activeFilterCount>0&&` (${activeFilterCount})`}</button>
+            <button className="dash-chip dash-solo-ancho" onClick={()=>setDashView(v=>v==="tabla"?"tarjetas":"tabla")}>{dashView==="tabla"?"Ver como tarjetas":"Ver como tabla"}</button>
+          </div>}
 
           {/* VISTA TABLA (oculta en móvil vía CSS) */}
           {!loading&&cases.length>0&&<div className="dash-table-wrap" style={{display:dashView==="tabla"?"block":"none"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
               <span style={{fontSize:14,color:C.muted}}>Mostrando <b style={{color:C.ink}}>{sorted.length}</b> de <b style={{color:C.ink}}>{cases.length}</b> expedientes</span>
-              {filtersActive&&<button onClick={()=>setFilters(DASH_FILTERS_EMPTY)}
+              {(filtersActive||busqueda)&&<button onClick={quitarFiltros}
                 style={{background:"none",border:`1px solid ${C.border}`,borderRadius:7,padding:"4px 11px",cursor:"pointer",
                   color:C.accent,fontSize:13,fontWeight:600,fontFamily:"inherit"}}>Limpiar filtros</button>}
             </div>
@@ -1028,7 +1054,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
                     <FilterTd><input style={filterInpStyle} placeholder="Filtrar…" value={filters.provincia} onChange={e=>setF("provincia",e.target.value)}/></FilterTd>
                     <FilterTd>
                       <select style={{...filterInpStyle,cursor:"pointer"}} value={filters.estado} onChange={e=>setF("estado",e.target.value)}>
-                        <option value="">Todos</option>{Object.keys(ESTADO_COLOR).map(o=><option key={o} value={o}>{o}</option>)}
+                        <option value="">Todos</option>{Object.keys(ESTADO_COLOR).map(o=><option key={o} value={o}>{ESTADO_LABEL[o]}</option>)}
                       </select>
                     </FilterTd>
                     <FilterTd>
@@ -1045,7 +1071,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
                   {sorted.map(({cas,e,done,estado},ri)=>{
                     const [ecolor,ebg] = ESTADO_COLOR[estado];
                     return (
-                      <tr key={cas.id} onClick={()=>onOpen(cas)} style={{cursor:"pointer",borderBottom:`1px solid ${C.border}`,
+                      <tr key={cas.id} onClick={()=>abrir(cas)} style={{cursor:"pointer",borderBottom:`1px solid ${C.border}`,
                           background:ri%2===0?"transparent":"rgba(44,95,107,.03)"}}
                         onMouseEnter={ev=>ev.currentTarget.style.background=C.accentLight}
                         onMouseLeave={ev=>ev.currentTarget.style.background=ri%2===0?"transparent":"rgba(44,95,107,.03)"}>
@@ -1056,7 +1082,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
                         <td style={{padding:"9px 10px",color:C.ink}}>{TIPO_LABEL[e.tipoEncargo]||e.tipoEncargo||"—"}</td>
                         <td style={{padding:"9px 10px",color:C.ink}}>{e.provincia||"—"}</td>
                         <td style={{padding:"9px 10px"}}>
-                          <span style={{background:ebg,color:ecolor,borderRadius:20,padding:"3px 10px",fontSize:13,fontWeight:700,whiteSpace:"nowrap"}}>{estado}</span>
+                          <span style={{background:ebg,color:ecolor,borderRadius:20,padding:"3px 10px",fontSize:13,fontWeight:700,whiteSpace:"nowrap"}}>{ESTADO_LABEL[estado]}</span>
                         </td>
                         <td style={{padding:"9px 10px",textAlign:"center"}}>
                           <span style={{background:C.greenBg,color:C.green,borderRadius:20,padding:"3px 10px",fontSize:13,fontWeight:700}}>{done}/4</span>
@@ -1064,7 +1090,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
                         <td style={{padding:"9px 10px",color:C.muted,fontSize:13,whiteSpace:"nowrap"}}>{fmtUpdated(cas.updatedAt)||"—"}</td>
                         <td style={{padding:"9px 10px",textAlign:"right"}}>
                           <div style={{display:"flex",gap:6,alignItems:"center",justifyContent:"flex-end"}}>
-                            {onDelete&&<button onClick={ev=>{ev.stopPropagation();if(confirm("¿Eliminar este encargo?"))onDelete(cas.id);}}
+                            {onDelete&&<button onClick={ev=>borrar(ev,cas)}
                               aria-label="Eliminar encargo"
                               style={{background:"none",border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 7px",
                                 cursor:"pointer",color:C.muted,fontFamily:"inherit",fontSize:13}}>
@@ -1081,65 +1107,46 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
             </div>
           </div>}
 
-          {/* BARRA DE FILTROS MÓVIL (solo <768px, junto a la vista de tarjetas) */}
-          {!loading&&cases.length>0&&<div className="dash-mobile-filterbar" style={{display:"none",justifyContent:"flex-end",marginBottom:10}}>
-            <button onClick={()=>setMobileFiltersOpen(true)}
-              style={{display:"flex",alignItems:"center",gap:7,padding:"8px 15px",borderRadius:9,
-                border:`1px solid ${C.border}`,background:C.white,cursor:"pointer",fontSize:14.5,
-                fontWeight:600,color:C.ink,fontFamily:"inherit"}}>
-              <List size={14}/> Filtros
-              {activeFilterCount>0&&<span style={{background:C.accent,color:"#fff",borderRadius:20,minWidth:16,
-                height:16,fontSize:12,fontWeight:700,display:"inline-flex",alignItems:"center",justifyContent:"center",
-                padding:"0 4px"}}>{activeFilterCount}</span>}
-            </button>
-          </div>}
-
-          {/* VISTA TARJETAS (siempre visible en móvil, sin rediseñar) — usa la misma lista filtrada/ordenada que la tabla */}
-          {!loading&&cases.length>0&&<div className="dash-cards" style={{display:dashView==="tarjetas"?"flex":"none",flexDirection:"column",gap:8}}>
-            {sorted.length===0&&<div style={{textAlign:"center",padding:30,color:C.muted,fontSize:14}}>Ningún expediente coincide con los filtros.</div>}
-            {sorted.map(({cas,e,done})=>{
+          {/* VISTA TARJETAS (por defecto, y la única en móvil) — misma lista filtrada que la tabla */}
+          {!loading&&cases.length>0&&<div className="dash-cards" style={{display:dashView==="tarjetas"?"flex":"none",flexDirection:"column",gap:10}}>
+            {sorted.length===0&&<div style={{textAlign:"center",padding:30,color:C.muted,fontSize:17}}>
+              <p style={{marginBottom:14}}>Ningún expediente coincide con la búsqueda.</p>
+              <button className="btn-g" onClick={quitarFiltros}>Ver todos</button>
+            </div>}
+            {sorted.map(({cas,e,done,hechas,estado})=>{
+              const [ecolor,ebg] = ESTADO_COLOR[estado];
+              const Icono = ESTADO_ICONO[estado];
               return (
-                <div key={cas.id} onClick={()=>onOpen(cas)}
-                  style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:10,
-                    padding:"16px 20px",cursor:"pointer",display:"flex",alignItems:"center",gap:14,
-                    transition:"box-shadow .15s"}}
-                  onMouseEnter={ev=>ev.currentTarget.style.boxShadow="0 12px 32px rgba(27,36,48,.13)"}
-                  onMouseLeave={ev=>ev.currentTarget.style.boxShadow="none"}>
-                  <div style={{width:42,height:42,background:C.accentLight,borderRadius:9,display:"flex",
-                    alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                    <FileText size={18} style={{color:C.accent}}/>
+                <article key={cas.id} className="dash-case" onClick={()=>abrir(cas)}>
+                  <div style={{width:48,height:48,background:ebg,color:ecolor,borderRadius:9,display:"flex",alignItems:"center",justifyContent:"center"}}><Icono size={22}/></div>
+                  <div style={{minWidth:0}}>
+                    <h3 style={{fontWeight:600,fontSize:18,color:C.ink,overflowWrap:"anywhere",lineHeight:1.3}}>{e.asegurado||"Sin asegurado"}</h3>
+                    <p style={{fontSize:15,color:C.muted,marginTop:2,overflowWrap:"anywhere"}}>
+                      {[normCompania(e.compania),e.ramo].filter(Boolean).join(" · ")||"—"}<br/>
+                      <span style={{fontWeight:600,fontVariantNumeric:"tabular-nums",color:C.ink}}>{e.numReferencia||"Sin referencia"}</span>
+                    </p>
                   </div>
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontWeight:600,fontSize:17,color:C.ink,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
-                      {e.asegurado||"Sin asegurado"}
-                    </div>
-                    <div style={{fontSize:14,color:C.muted,marginTop:2}}>
-                      {normCompania(e.compania)||"—"} · <span style={{fontWeight:600,fontVariantNumeric:"tabular-nums"}}>{e.numReferencia||"—"}</span> · {e.lugarIntervencion||""}
-                    </div>
+                  <div className="d-estado">
+                    <span style={{background:ebg,color:ecolor,borderRadius:20,padding:"4px 12px",fontSize:14,fontWeight:700,display:"inline-block"}}>{ESTADO_LABEL[estado]}</span>
+                    {estado!=="Finalizado"&&<>
+                      <div aria-hidden="true" style={{display:"flex",gap:4,margin:"8px 0 4px"}}>{hechas.map((h,i)=><i key={i} style={{flex:1,height:8,borderRadius:4,background:h?C.green:C.border}}/>)}</div>
+                      <div style={{fontSize:14,color:C.muted}}>{done} de 4 secciones</div>
+                    </>}
                   </div>
-                  <div style={{display:"flex",gap:8,alignItems:"center",flexShrink:0}}>
-                    <div style={{background:C.greenBg,color:C.green,borderRadius:20,padding:"3px 11px",fontSize:13,fontWeight:700}}>{done}/4</div>
-                    {onDelete&&<button onClick={ev=>{ev.stopPropagation();if(confirm("¿Eliminar este encargo?"))onDelete(cas.id);}}
-                      aria-label="Eliminar encargo"
-                      style={{background:"none",border:`1px solid ${C.border}`,borderRadius:6,padding:"4px 7px",
-                        cursor:"pointer",color:C.muted,fontFamily:"inherit",fontSize:13}}>
-                      <Trash2 size={11}/>
-                    </button>}
-                    <ChevronRight size={15} style={{color:C.muted}}/>
-                  </div>
-                </div>
+                  <div className="d-accion"><button className={estado==="Finalizado"?"btn-g n":"btn-g"} aria-label={`${siguientePaso(cas).accion}: ${e.asegurado||"sin asegurado"}`} onClick={ev=>{ev.stopPropagation();abrir(cas);}}>{siguientePaso(cas).accion}</button></div>
+                  {onDelete&&<button className="dash-borrar d-borrar" onClick={ev=>borrar(ev,cas)} aria-label={`Eliminar encargo de ${e.asegurado||"sin asegurado"}`}><Trash2 size={18}/></button>}
+                </article>
               );
             })}
           </div>}
 
-          {/* DRAWER DE FILTROS MÓVIL */}
+          {/* PANEL DE MÁS FILTROS */}
           {mobileFiltersOpen&&<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,
-              display:"flex",alignItems:"flex-end"}}
+              display:"flex",alignItems:"flex-end",justifyContent:"center"}}
             onClick={ev=>{if(ev.target===ev.currentTarget)setMobileFiltersOpen(false);}}>
-            <div style={{background:C.white,width:"100%",borderRadius:"16px 16px 0 0",maxHeight:"85vh",
+            <div style={{background:C.white,width:"100%",maxWidth:640,borderRadius:"16px 16px 0 0",maxHeight:"85vh",
                 overflowY:"auto",padding:"18px 18px 22px",boxSizing:"border-box"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-                {/* TODO: definir texto eyebrow (drawer de filtros móvil, sin contexto de página claro para el eyebrow) */}
                 <span style={{fontFamily:"'DM Sans',sans-serif",fontWeight:600,fontSize:20,color:C.ink}}>Filtros</span>
                 <button onClick={()=>setMobileFiltersOpen(false)} aria-label="Cerrar filtros"
                   style={{background:"none",border:"none",cursor:"pointer",color:C.muted,padding:4}}><X size={20}/></button>
@@ -1150,7 +1157,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
               <Sel label="Ramo" value={filters.ramo} onChange={v=>setF("ramo",v)} options={ramoOptions}/>
               <Sel label="Tipo" value={filters.tipo} onChange={v=>setF("tipo",v)} options={tipoOptions.map(o=>({v:o,l:TIPO_LABEL[o]||o}))}/>
               <Inp label="Provincia" value={filters.provincia} onChange={v=>setF("provincia",v)} placeholder="Filtrar…"/>
-              <Sel label="Estado" value={filters.estado} onChange={v=>setF("estado",v)} options={Object.keys(ESTADO_COLOR)}/>
+              <Sel label="Estado" value={filters.estado} onChange={v=>setF("estado",v)} options={Object.keys(ESTADO_COLOR).map(o=>({v:o,l:ESTADO_LABEL[o]}))}/>
               <Sel label="Progreso" value={filters.progreso} onChange={v=>setF("progreso",v)} options={["0/4","1/4","2/4","3/4","4/4"]}/>
               <Inp label="Últ. modificación" value={filters.updatedAt} onChange={v=>setF("updatedAt",v)} placeholder="Filtrar…"/>
               <div style={{display:"flex",gap:10,marginTop:6}}>
@@ -1159,8 +1166,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,onSignOut,loading,sidebarOp
               </div>
             </div>
           </div>}
-        </div>
-      </div>
+      </main>
     </div>
   );
 };
@@ -1383,7 +1389,7 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
 
   if(step==="upload") return (
     <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:C.bg}}>
-      <div style={{width:580,maxWidth:'calc(100vw - 32px)',background:C.white,borderRadius:14,padding:38,border:`1px solid ${C.border}`}}>
+      <div className="upload-wrap" style={{width:580,maxWidth:'calc(100vw - 32px)',background:C.white,borderRadius:14,padding:38,border:`1px solid ${C.border}`}}>
         <div style={{textAlign:"center",marginBottom:24}}>
           <div style={{width:48,height:48,background:`linear-gradient(135deg,${C.accent},#C1494E)`,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px"}}>
             <Sparkles size={22} style={{color:"#fff"}}/>
@@ -1419,9 +1425,9 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
             </button>
           </div>
         )}
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div className="upload-actions" style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <button onClick={()=>{setData({});setStep("review");}} style={{background:"none",border:"none",color:C.muted,fontSize:14,cursor:"pointer",textDecoration:"underline"}}>Crear sin documentos</button>
-          <div style={{display:"flex",gap:10}}>
+          <div className="upload-actions-main" style={{display:"flex",gap:10}}>
             <Btn ghost onClick={onCancel}>Cancelar</Btn>
             <Btn primary onClick={processAll} disabled={!encFile}><Sparkles size={13}/>Extraer datos</Btn>
           </div>
@@ -4224,8 +4230,8 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
   );
 };
 
-const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,perfil,perfilListo,sidebarOpen,setSidebarOpen,onFlushSave,saveState,onExported}) => {
-  const [sec,setSec]         = useState("encargo");
+const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,perfil,perfilListo,sidebarOpen,setSidebarOpen,onFlushSave,saveState,onExported,seccionInicial}) => {
+  const [sec,setSec]         = useState(seccionInicial||"encargo");
   const [saving,setSaving]   = useState(false);
   const [exportOpen,setExportOpen]   = useState(false);
   const [pendingOpen,setPendingOpen] = useState(false);
@@ -4405,7 +4411,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
           {saveState==="error" && <button onClick={()=>onFlushSave?.()} title="No se pudo guardar en la nube. Revisa tu conexión y pulsa para reintentar."
             style={{background:"rgba(192,57,43,.35)",border:"none",borderRadius:7,padding:"6px 10px",cursor:"pointer",color:"#FFD7CF",fontSize:13,fontWeight:700,fontFamily:"inherit",display:"flex",alignItems:"center",gap:5}}>
             <AlertTriangle size={12}/>Sin guardar · Reintentar</button>}
-          <div style={{textAlign:"right"}}>
+          <div className="editor-consumo" style={{textAlign:"right"}}>
             <div style={{color:"rgba(255,255,255,.35)",fontSize:11,textTransform:"uppercase",letterSpacing:".06em"}}>Consumo API</div>
             <div style={{color:"rgba(255,255,255,.75)",fontSize:13,fontWeight:600}}>{((tokens.i||0)+(tokens.o||0)).toLocaleString("es-ES")} tokens · {costEur.toFixed(4)} €</div>
           </div>
@@ -4511,7 +4517,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
         {/* CONTENT — single column, max width for readability.
             Único elemento con scroll: la barra lateral y la cabecera quedan fijas. */}
         <div ref={contentRef} style={{flex:1,minWidth:0,overflowY:"auto",background:C.bg,display:"flex",justifyContent:"center",alignItems:"flex-start"}}>
-          <div style={{width:"100%",maxWidth:1180,padding:"28px 28px 48px"}}>
+          <div className="editor-content" style={{width:"100%",maxWidth:1180,padding:"28px 28px 48px"}}>
             {renderSec()}
           </div>
         </div>
@@ -4525,8 +4531,8 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
           ocultan «Exportar igualmente» y el modal de exportación no se abre. */}
       {pendingOpen&&<div onClick={()=>setPendingOpen(false)} style={{position:"fixed",inset:0,background:"rgba(15,18,23,.42)",zIndex:120}}/>}
       <div style={{position:"fixed",top:0,right:0,height:"100%",width:380,maxWidth:"88vw",background:C.bg,
-        boxShadow:"-8px 0 32px rgba(0,0,0,.22)",transform:pendingOpen?"translateX(0)":"translateX(100%)",
-        transition:"transform .22s ease",zIndex:121,display:"flex",flexDirection:"column"}}>
+        boxShadow:pendingOpen?"-8px 0 32px rgba(0,0,0,.22)":"none",visibility:pendingOpen?"visible":"hidden",transform:pendingOpen?"translateX(0)":"translateX(100%)",
+        transition:"transform .22s ease, visibility .22s",zIndex:121,display:"flex",flexDirection:"column"}}>
         <div style={{background:C.sidebar,color:"#fff",padding:"16px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
           <div>
             <h3 style={{fontFamily:"'DM Sans',sans-serif",fontWeight:600,fontSize:17,margin:0}}>Revisión antes de exportar</h3>
@@ -4609,7 +4615,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
 // evita el fallo caro: confundir un informe de pruebas con uno de un cliente.
 // No se renderiza nada en producción.
 const TestBadge = () => ES_TEST ? (
-  <div style={{
+  <div className="test-badge" style={{
     position:"fixed", left:12, bottom:12, zIndex:10000,
     display:"flex", alignItems:"center", gap:8,
     padding:"8px 14px", borderRadius:999,
@@ -4646,6 +4652,7 @@ export default function App(){
   const [view,setView]   = useState("dashboard");
   const [cases,setCases] = useState([]);
   const [active,setActive] = useState(null);
+  const [seccionInicial,setSeccionInicial] = useState("encargo");
   const [sbLoading,setSbLoading]   = useState(false);
   const [sidebarOpen,setSidebarOpen] = useState(true);
   useEffect(()=>{ if(window.innerWidth<1024) setSidebarOpen(false); },[]);
@@ -4764,14 +4771,15 @@ export default function App(){
     // curso se identifican por él) y gana `_sbId` cuando existe en la base de
     // datos. Hasta entonces el editor muestra que NO está guardado.
     const localCase = {id:'local_'+Date.now(),encargo:enc,s1:{},s2:{},s3:{},s4:{},anexos:{},tokenStats:{i:0,o:0},estado:'borrador'};
-    setActive(localCase); setView("editor");
+    setSeccionInicial("encargo"); setActive(localCase); setView("editor");
     setCases(p=>[localCase,...p]);
     dirtyRef.current = true;
     if(tokenRef.current && userRef.current?.id) await saveToSb(localCase);
     else setSaveState("error");
   };
 
-  const openCase  = c => { setActive(c); setView("editor"); };
+  // `seccion`: pantalla por la que se entra (Inicio lleva a la que toca).
+  const openCase  = (c,seccion) => { setSeccionInicial(seccion||"encargo"); setActive(c); setView("editor"); };
 
   // Guarda en Supabase y confirma el resultado. Devuelve true si se guardó de
   // verdad. Si el expediente aún no existe en la base de datos, lo crea (o
@@ -4791,7 +4799,8 @@ export default function App(){
   };
 
   const updateCase = u => {
-    setActive(u); setCases(p=>p.map(c=>c.id===u.id?u:c));
+    // La fecha solo ordena la lista de Inicio; la definitiva la pone la base de datos.
+    setActive(u); setCases(p=>p.map(c=>c.id===u.id?{...u,updatedAt:new Date().toISOString()}:c));
     // También sin `_sbId`: el siguiente guardado reintenta crear el expediente.
     dirtyRef.current = true;
     if(tokenRef.current){
@@ -4851,9 +4860,9 @@ export default function App(){
   if(!user) return <><LoginScreen onAuth={handleAuth}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <><UploadEncargo onDone={handleDone} onCancel={()=>setView("dashboard")} onTokens={()=>{}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={()=>setView("dashboard")} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <><ReportEditor cData={active} onUpdate={updateCase} onBack={()=>setView("dashboard")} user={user} token={token} perfil={perfil} perfilListo={perfilListo} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(view==="editor"&&active) return <><ReportEditor seccionInicial={seccionInicial} cData={active} onUpdate={updateCase} onBack={()=>setView("dashboard")} user={user} token={token} perfil={perfil} perfilListo={perfilListo} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
-    <Dashboard cases={cases} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={handleSignOut} loading={sbLoading} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} onAdmin={isAdmin?()=>setView("admin"):null}/>
+    <Dashboard cases={cases} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={handleSignOut} loading={sbLoading} perfil={perfil} onAdmin={isAdmin?()=>setView("admin"):null}/>
     <TestBadge/>
     <link rel="stylesheet" href={FONT}/>
     <style>{css}</style>
