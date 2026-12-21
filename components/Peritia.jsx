@@ -4,7 +4,7 @@ import {
   Camera, Upload, Mic, MicOff, Loader2, Check, ChevronRight, ChevronLeft, ChevronDown,
   Plus, X, Search, Home, Sparkles, Shield, Building2, Image,
   FileImage, Receipt, Save, Eye, RefreshCw, Edit3, Trash2, GripVertical,
-  ExternalLink, Mail, Info, FlaskConical,
+  ExternalLink, Mail, Info, FlaskConical, Clock,
 } from "lucide-react";
 import AdminPanel from "./Admin";
 import { resolverSupabase } from "../lib/supabase/config.js";
@@ -24,6 +24,7 @@ import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapit
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
+import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
 import { huellaTabla, aplicarTablaIA, mensajeTrasTablaIA } from "../lib/dominio/tablaIA.js";
 import { estadosSeccion1, etiquetasSeccion1 } from "../lib/dominio/bloquesSeccion1.js";
 import {
@@ -1213,6 +1214,7 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
       setAlertMsg({tipo:"error", texto:`El PDF del encargo (${(encFile.size/1024/1024).toFixed(1)} MB) supera el límite de 14 MB. Reduce su tamaño e inténtalo de nuevo.`});
       return;
     }
+    const inicioMedicion = new Date().toISOString(); // piloto: el reloj del informe arranca aquí
     setStep("extracting");
     setMsg("Leyendo hoja de encargo…");
     const b64 = await toB64(encFile);
@@ -1330,6 +1332,7 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
     const normD = r => { const m=(r||"").match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); return m?m[1].padStart(2,"0")+"/"+m[2].padStart(2,"0")+"/"+m[3]:r||""; };
     const bestCap2 = (a,b) => { const vb=parseCap(b); if(vb>0)return String(vb); const va=parseCap(a); if(va>0)return String(va); return ""; };
     const propuesta = {...enc,
+      medicion:                 iniciarMedicion(inicioMedicion), // piloto: no es un campo revisable; no entra en trazaIA.propuesta
       compania:                 normCompania(enc.compania),
       capitalContinente:        esHogarEnc?(capCPol>0?String(capCPol):""):bestCap2(enc.capitalContinente,pol.capitalContinente),
       capitalContenido:         bestCap2(enc.capitalContenido, pol.capitalContenido),
@@ -3981,16 +3984,17 @@ const ExportModal = ({cData, perfil, onClose, onExported}) => {
   const [wrdOk,setWrdOk]   = useState(false);
   const [err,setErr]       = useState('');
 
+  const medido = resumenMedicion(cData);
   const cDataWithPerito = () => ({...cData, encargo:{...cData.encargo, perito, telPerito, dniPerito:dni}});
 
   const handlePDF = () => {
     setErr('');
-    try{ exportPDF(cDataWithPerito(), dni); setPdfOk(true); setTimeout(()=>setPdfOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni}); }
+    try{ exportPDF(cDataWithPerito(), dni); setPdfOk(true); setTimeout(()=>setPdfOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni},'pdf'); }
     catch(e){ setErr('Error al generar PDF. Activa las ventanas emergentes del navegador.'); console.error(e); }
   };
   const handleWord = async () => {
     setWrdLoad(true); setErr('');
-    try{ await exportWord(cDataWithPerito()); setWrdOk(true); setTimeout(()=>setWrdOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni}); }
+    try{ await exportWord(cDataWithPerito()); setWrdOk(true); setTimeout(()=>setWrdOk(false),3000); onExported?.({nombre:perito,telefono:telPerito,dni},'word'); }
     catch(e){ setErr('Error al generar Word.'); console.error(e); }
     setWrdLoad(false);
   };
@@ -4023,6 +4027,7 @@ const ExportModal = ({cData, perfil, onClose, onExported}) => {
             style={{...inpStyle(false),marginBottom:4}}/>
           <div style={{fontSize:13,color:C.muted}}>Datos de tu perfil de perito. Si los cambias, se guardan para los siguientes informes.</div>
         </div>
+        {medido.activoSegundos>0&&<div style={{fontSize:13,color:C.muted,marginBottom:14,display:"flex",alignItems:"center",gap:6}}><Clock size={13}/>Tiempo de trabajo en este informe: <b style={{color:C.ink}}>{formatoDuracion(medido.activoSegundos)}</b></div>}
         {err&&<div style={{background:C.redBg,border:'1px solid #FECACA',borderRadius:7,padding:'8px 12px',fontSize:14,color:C.red,marginBottom:14}}>{err}</div>}
         <div style={{display:'flex',gap:10}}>
           <button onClick={handlePDF} disabled={pdfLoad||wrdLoad}
@@ -4163,12 +4168,26 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
   );
 };
 
-const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sidebarOpen,setSidebarOpen,onFlushSave,saveState,onExported}) => {
+const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,perfil,perfilListo,sidebarOpen,setSidebarOpen,onFlushSave,saveState,onExported}) => {
   const [sec,setSec]         = useState("encargo");
   const [saving,setSaving]   = useState(false);
   const [exportOpen,setExportOpen]   = useState(false);
   const [pendingOpen,setPendingOpen] = useState(false);
   const [pendingBanner,setPendingBanner] = useState(false);
+  // Piloto: tiempo activo del perito en este informe (editor abierto, pestaña a la
+  // vista y ratón/teclado en uso). Se anota en el expediente en cada cambio y al
+  // salir o exportar, así que no añade guardados propios.
+  const cronoRef = useRef(null);
+  if(!cronoRef.current) cronoRef.current = crearCronometro({visible:()=>typeof document==="undefined"||document.visibilityState==="visible"});
+  useEffect(()=>{
+    const c = cronoRef.current, act = ()=>c.actividad();
+    const ev = ["mousemove","keydown","click","scroll","touchstart"];
+    ev.forEach(e=>window.addEventListener(e,act,{passive:true}));
+    const t = setInterval(()=>c.tic(),5000);
+    return ()=>{ ev.forEach(e=>window.removeEventListener(e,act)); clearInterval(t); };
+  },[]);
+  const onUpdate = u => { const s=cronoRef.current.retirar(); onUpdateCaso(s>0?conMedicion(u,m=>sumarActivo(m,s)):u); };
+  const onBack = () => { const s=cronoRef.current.retirar(); if(s>0) onUpdateCaso(conMedicion(cData,m=>sumarActivo(m,s))); onBackCaso(); };
   const tokens = cData.tokenStats||{i:0,o:0};
   const costEur = ((tokens.i||0)/1e6*3+(tokens.o||0)/1e6*15)*1.08;
   const addTokens = (i,o) => onUpdate({...cData,tokenStats:{i:(tokens.i||0)+i,o:(tokens.o||0)+o}});
@@ -4512,7 +4531,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
         </div>}
       </div>
 
-      {exportOpen&&<ExportModal cData={cData} perfil={perfil} onClose={()=>setExportOpen(false)} onExported={onExported}/>}
+      {exportOpen&&<ExportModal cData={cData} perfil={perfil} onClose={()=>setExportOpen(false)} onExported={(d,formato)=>onExported?.(d,formato,cronoRef.current.retirar())}/>}
       <link rel="stylesheet" href={FONT}/>
       <style>{css}</style>
     </div>
@@ -4715,9 +4734,11 @@ export default function App(){
   // exportación. Se guardan en el expediente (quién firmó) en la MISMA
   // actualización que el estado, para que una no pise a la otra, y en su
   // perfil si han cambiado.
-  const markExported = async (datosPerito) => {
+  const markExported = async (datosPerito, formato, segundosActivos=0) => {
     if(!active) return;
-    const updated = {...active, estado:'exportado', ...(datosPerito?{encargo:firmarEncargo(active.encargo, datosPerito)}:{})};
+    // Piloto: se anota la exportación y el tiempo activo pendiente en la misma actualización.
+    const conTiempo = conMedicion(active, m=>registrarExportacion(sumarActivo(m,segundosActivos), {fecha:new Date().toISOString(), formato:formato||"pdf"}));
+    const updated = {...conTiempo, estado:'exportado', ...(datosPerito?{encargo:firmarEncargo(conTiempo.encargo, datosPerito)}:{})};
     if(datosPerito && user?.id && tokenRef.current){
       const patch = cambiosPerfil(perfil, datosPerito);
       if(Object.keys(patch).length){

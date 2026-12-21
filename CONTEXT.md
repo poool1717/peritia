@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
+**Última actualización:** 21 diciembre 2026 (sesión 31, medición del tiempo por informe para el piloto — ver «Sesión 31» más abajo)
+
+**Anterior:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
 
 **Anterior:** 9 octubre 2026 (sesión 30, revisión del primer informe de prueba — **el informe exportado ya no imprime errores de la IA ni se contradice**. Corregidos E1–E10 del informe de prueba 27603166: error de la API en 2.1, propuesta «0,00 €» frente a 2.470,00 €, inspección inventada en un expediente documental, «a la espera de presupuestos» con presupuestos adjuntos, «Don»/«La perita», asteriscos, anexos PDF en blanco, cabecera que tapaba títulos, DNI solo en el PDF. Nueva revisión antes de exportar con errores y avisos. Sin migraciones ni cambios de fórmulas. 639 tests. Rama `claude/prioridad-a-validacion-informe-prueba`, derivada de `claude/prioridad-a-validacion` (PR #24), sin PR. Ver «Sesión 30 — revisión del primer informe de prueba»)
 
@@ -28,6 +30,16 @@
 ---
 
 ## Estado actual
+
+### Sesión 31 — medición del tiempo por informe (piloto)
+
+**Rama.** `claude/project-thread-ahoizy`, derivada de `test`, PR hacia `test`. Sin migración: todo vive en `encargo.medicion` (columna JSON que ya existe).
+
+**Qué se mide.** Cuando el perito pulsa «Extraer» con el PDF del encargo arranca el reloj (`inicio`). Cada vez que exporta (PDF o Word) se anota fecha y formato. Además se cuenta el **tiempo activo**: editor abierto, pestaña a la vista y ratón o teclado en uso (a los 2 minutos sin tocar nada se detiene). Se suma al expediente en cada cambio, al salir del editor y al exportar, sin guardados extra. La ventana de exportación muestra el tiempo de trabajo registrado.
+
+**Para el análisis.** `resumenMedicion(caso)` en `lib/dominio/medicion.js` devuelve tiempo transcurrido (inicio → primera exportación), tiempo activo y las correcciones sobre lo que propuso la IA (campos del encargo cambiados, partidas modificadas/eliminadas/añadidas), apoyándose en la trazabilidad I-10. Todavía no hay pantalla de resultados.
+
+**Límites conocidos.** Los expedientes anteriores no tienen medición (se distinguen: `medido: false`). Si el perito cierra la pestaña sin salir del editor, se pierden los últimos segundos sin guardar. El tiempo activo no distingue si el perito está leyendo o trabajando; solo que hay actividad. Sin cambios en cálculos, baremos ni indemnizaciones. Tests: 696.
 
 ### Sesión 30 — corrección de la revisión técnica (falsos positivos)
 
