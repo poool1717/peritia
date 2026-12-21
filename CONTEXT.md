@@ -1,9 +1,11 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 21 diciembre 2026 (DT-11 fase 1 — **la app ya sabe leer los anexos con enlaces firmados**, funcionando igual con el bucket público de hoy y con el privado de mañana. Sin cambios en Supabase. Ver "DT-11 fase 1" más abajo)
+**Última actualización:** 21 diciembre 2026 (sesión 31, **recargar la página ya no cierra la sesión** (DT-03, mitad «persistencia»): se guarda en el navegador solo la llave de renovación y se restaura al abrir. Sin cambios en Supabase, cálculo ni baremo. 685 tests. Rama `claude/project-thread-6tou1g`, derivada de `test`, PR hacia `test`)
 
-**Última actualización:** 21 diciembre 2026 (sesión 31, decisiones P-29, P-30 y P-31 aplicadas — **la exportación se bloquea solo con dos errores; los PDF anexos se entregan por separado; la portada lleva total de daños e indemnización propuesta**. Detalle en «Sesión 31» más abajo. 685 tests.)
+**Anterior:** 21 diciembre 2026 (DT-11 fase 1 — **la app ya sabe leer los anexos con enlaces firmados**, funcionando igual con el bucket público de hoy y con el privado de mañana. Sin cambios en Supabase. Ver "DT-11 fase 1" más abajo)
+
+**Anterior:** 21 diciembre 2026 (sesión 31, decisiones P-29, P-30 y P-31 aplicadas — **la exportación se bloquea solo con dos errores; los PDF anexos se entregan por separado; la portada lleva total de daños e indemnización propuesta**. Detalle en «Sesión 31» más abajo. 685 tests.)
 
 **Anterior:** 13 octubre 2026 (sesión 30, corrección de la revisión técnica — **la revisión antes de exportar ya no da errores injustificados**. Modalidad analizada por frase (negación, quién actúa, en qué texto); propuesta de indemnización comparada solo con lo que se paga y con el redondeo de la tabla; cobertura de la póliza literal; datos del encargo y partidas escapados; secundarios del flujo de exportación. Sin cambios en cálculo, baremo, cobertura ni indemnización. 674 tests. Rama `claude/informe-prueba-falsos-positivos`, derivada de `claude/prioridad-a-validacion-informe-prueba`, sin PR)
 
@@ -133,7 +135,7 @@
 **Revisión del código del flujo (lo que sí se pudo hacer).**
 - ✅ Todas las llamadas a la IA pasan por `callClaude`, que envía el token de sesión. Las 9 llevan su etiqueta de sección para el registro de coste.
 - ✅ El token se fija al entrar y se renueva solo antes de caducar (`applySession`, `renew`). La mitad "refresco" de DT-03 está resuelta, aunque su ficha no se había actualizado.
-- ⚠️ **Recargar la página sigue cerrando la sesión** (DT-03, mitad "persistencia"). Lo guardado no se pierde; lo no guardado, sí.
+- ✅ **Recargar la página ya no cierra la sesión** (DT-03, sesión 31): ver abajo. Lo no guardado sigue protegido solo por el aviso del navegador al recargar.
 
 **DT-13 — facturas de la Sección 3 (corregido, R-07).** Las facturas se guardaban solo en memoria. Al guardar el expediente se convertían en `{}`; al reabrirlo y exportar, el código tomaba ese `{}` por un archivo e **impedía generar el PDF o el Word**. Es el flujo del expediente real 01 (valoración por factura).
 - Ahora se suben a Storage al adjuntarlas y guardan su dirección, como las de Anexos.
@@ -524,6 +526,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Recargar la página cerraba la sesión (DT-03, sesión 31) | La sesión solo vivía en memoria | Se guarda en `localStorage` solo la llave de renovación (nunca contraseña ni token de acceso), separada por base de datos. Al abrir se canjea por una sesión nueva (`lib/dominio/sesionGuardada.js`); Supabase la rota en cada canje, así que `applySession` guarda la última. Cerrar sesión la borra; si la llave caduca o la cuenta está bloqueada se borra; sin red se conserva |
 | La revisión daba error de modalidad con negaciones («No se realizó inspección ocular») y con actuaciones de terceros («el fontanero acudió al domicilio») (sesión 30) | Se buscaban palabras sueltas en todo el texto | Análisis por frase: negación, quién actúa y en qué texto (`lib/dominio/revisionInforme.js`) |
 | La revisión daba error de indemnización con franquicias o IVA citados, decimales con punto, negaciones parciales y medios céntimos (sesión 30) | Se sumaban todos los importes del texto y se redondeaba distinto que la tabla | Solo el primer importe de cada perceptor, en céntimos impresos; lo dudoso es aviso |
 | La exportación quitaba asteriscos y guiones bajos del texto literal de la póliza (sesión 30) | Se aplicaba la limpieza de Markdown a la cobertura | La cobertura solo se escapa (`textoLiteralParaInforme`) |

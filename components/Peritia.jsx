@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import AdminPanel from "./Admin";
 import { resolverSupabase } from "../lib/supabase/config.js";
+import { guardarSesion, borrarSesionGuardada, restaurarSesion } from "../lib/dominio/sesionGuardada.js";
 
 import {
   BAREMO, PCT_INDIRECTO, TABLAS_ARQ, findProvincia,
@@ -155,6 +156,9 @@ const sbAuth = async (path, body) => {
   });
   return r.json();
 };
+
+// Almacén de la sesión guardada (DT-03). Puede no existir (SSR) o estar vetado.
+const almacenSesion = () => { try { return typeof window!=='undefined' ? window.localStorage : null; } catch { return null; } };
 
 const sbDb = async (path, method='GET', body=null, token='') => {
   // Sin sesión válida no se opera contra la BD: rechazamos en lugar de
@@ -4655,6 +4659,8 @@ export default function App(){
 
   const applySession = (tk, s) => {
     setToken(tk); setAuthToken(tk);
+    // La llave de renovación rota en cada canje: se guarda siempre la última.
+    if(s?.refresh_token) guardarSesion(almacenSesion(), SB_URL, s.refresh_token);
     refreshRef.current = {
       rt: s?.refresh_token || refreshRef.current.rt,
       exp: s?.expires_at || (s?.expires_in ? Math.floor(Date.now()/1000)+s.expires_in : 0),
@@ -4689,7 +4695,22 @@ export default function App(){
     setUser(u); loadCases(tk);
     return null;
   };
-  const handleSignOut = () => { setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); };
+  // Al abrir o recargar la página: si hay una sesión guardada, se restaura.
+  // Mientras se comprueba no se enseña el login, para que no parpadee.
+  const [restaurando,setRestaurando] = useState(!SIN_BD);
+  useEffect(()=>{
+    if(SIN_BD) return;
+    let vivo = true;
+    restaurarSesion({
+      storage: almacenSesion(), sbUrl: SB_URL,
+      refrescar: rt => sbAuth('token?grant_type=refresh_token',{refresh_token:rt}),
+      entrar: (u,tk,s) => handleAuth(u,tk,s),
+    }).catch(()=>{}).finally(()=>{ if(vivo) setRestaurando(false); });
+    return ()=>{ vivo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+
+  const handleSignOut = () => { borrarSesionGuardada(almacenSesion(), SB_URL); setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); };
 
   // C-3. Guardado en Supabase: crea el expediente si todavía no existe en la
   // base de datos y, si ya existe, lo actualiza. La regla vive en
@@ -4803,6 +4824,7 @@ export default function App(){
   };
 
   if(SIN_BD) return <><SinBDScreen/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(!user && restaurando) return <><div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:14}}>Recuperando tu sesión…</div><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!user) return <><LoginScreen onAuth={handleAuth}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <><UploadEncargo onDone={handleDone} onCancel={()=>setView("dashboard")} onTokens={()=>{}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={()=>setView("dashboard")} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
