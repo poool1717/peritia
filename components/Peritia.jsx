@@ -31,8 +31,8 @@ import {
   esErrorIA, mensajeErrorIA, respuestaTextoIA, textoParaInforme, textoLiteralParaInforme, limpiarMarkdown, escaparHTML, textoInstantPorDefecto, fraseEmision,
   fechaInforme, importeInforme, mismoTextoAutomatico, reglasRedaccionIA, SEC4_INTROS, sec4IntroAuto, sec4IndemnAuto, textoIntroVigente, textoIndemnVigente,
 } from "../lib/dominio/textosInforme.js";
-import { clasificarDocumentos, ESTADO_DOC, notaDocumento, hayDocumentosAportados } from "../lib/dominio/anexosInforme.js";
-import { revisarInforme, textoSeccion2, textoSeccion3, discrepanciaIndemnizacion } from "../lib/dominio/revisionInforme.js";
+import { clasificarDocumentos, ESTADO_DOC, notaDocumento, hayDocumentosAportados, pdfsParaEntregar } from "../lib/dominio/anexosInforme.js";
+import { revisarInforme, erroresBloqueantes, textoSeccion2, textoSeccion3, discrepanciaIndemnizacion } from "../lib/dominio/revisionInforme.js";
 
 // ─── PALETTE ─────────────────────────────────────────────────────────────────
 const C = {
@@ -1590,8 +1590,9 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
         </div>
         <div className="grid3" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14,marginBottom:16}}>
           {[["Compañía",normCompania(enc.compania)],["Nº Referencia",enc.numReferencia],["Nº Póliza",enc.numPoliza],
-            ["Ramo",enc.ramo],["Garantía",enc.garantia],["Importe líquido",totalDano>0?fmtE(totalDano):null],
+            ["Ramo",enc.ramo],["Garantía",enc.garantia],["Total de daños",totalDano>0?fmtE(totalDano):null],
             ["Fecha Encargo",enc.fechaEncargo],["Fecha Siniestro",enc.fechaSiniestro],["Nº de Encargo",enc.numExpInterno],
+            ["Indemnización propuesta",totalDano>0?fmtE(indemn):null],
           ].map(([k,v])=>(
             <div key={k} style={{borderBottom:`1px solid ${C.border}`,paddingBottom:7}}>
               <div style={{fontSize:11,color:C.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:2}}>{k}</div>
@@ -3619,11 +3620,14 @@ export const buildWordHTML = (cData, dniPerito='') => {
 </tr><tr>
   <td><span class='field-label'>Ramo</span><span class='field-value'>${escaparHTML(enc.ramo||'')||'—'}</span></td>
   <td><span class='field-label'>Garantía</span><span class='field-value'>${escaparHTML(enc.garantia||'')||'—'}</span></td>
-  <td><span class='field-label'>Importe líquido siniestro</span><span class='field-value'>${fmtPDF(totalDano)} €</span></td>
+  <td><span class='field-label'>Total de daños</span><span class='field-value'>${fmtPDF(totalDano)} €</span></td>
 </tr><tr>
   <td><span class='field-label'>Fecha Encargo</span><span class='field-value'>${escaparHTML(enc.fechaEncargo||'')||'—'}</span></td>
   <td><span class='field-label'>Fecha Siniestro</span><span class='field-value'>${escaparHTML(enc.fechaSiniestro||'')||'—'}</span></td>
   <td><span class='field-label'>Nº de Encargo</span><span class='field-value'>${escaparHTML(enc.numExpInterno||'')||'—'}</span></td>
+</tr><tr>
+  <td><span class='field-label'>Indemnización propuesta</span><span class='field-value'>${fmtPDF(indemn)} €</span></td>
+  <td></td><td></td>
 </tr></table>
 <p><span class='field-label'>Lugar intervención (Provincia)</span><span class='field-value'>${escaparHTML(enc.lugarIntervencion||'')||'—'}</span></p>
 <p><span class='field-label'>Asegurado</span><span class='field-value'>${escaparHTML(enc.asegurado||'')||'—'}</span></p>
@@ -3879,8 +3883,9 @@ export const buildPDFHTML = (cData, dniPerito='') => {
 <div class="hdr"><span class="hdr-left">GABINETE DE VALORACIONES PERICIALES</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
 <h1>INFORME PERICIAL</h1>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Compañía</span><span class="fv">${escaparHTML(normCompania(enc.compania)||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº Referencia</span><span class="fv">${escaparHTML(enc.numReferencia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº Póliza</span><span class="fv">${escaparHTML(enc.numPoliza||'')||'—'}</span></div></div></div>
-<div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Ramo</span><span class="fv">${escaparHTML(enc.ramo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Garantía</span><span class="fv">${escaparHTML(enc.garantia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Importe líquido siniestro</span><span class="fv">${fmtPDF(totalDano)} €</span></div></div></div>
+<div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Ramo</span><span class="fv">${escaparHTML(enc.ramo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Garantía</span><span class="fv">${escaparHTML(enc.garantia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Total de daños</span><span class="fv">${fmtPDF(totalDano)} €</span></div></div></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Fecha Encargo</span><span class="fv">${escaparHTML(enc.fechaEncargo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Fecha Siniestro</span><span class="fv">${escaparHTML(enc.fechaSiniestro||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº de Encargo</span><span class="fv">${escaparHTML(enc.numExpInterno||'')||'—'}</span></div></div></div>
+<div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Indemnización propuesta</span><span class="fv">${fmtPDF(ind)} €</span></div><div class="grid3-cell"></div><div class="grid3-cell"></div></div></div>
 <div style="margin-bottom:6pt"><span class="fl">Lugar intervención (Provincia)</span><span class="fv">${escaparHTML(enc.lugarIntervencion||'')||'—'}</span></div>
 <div style="margin-bottom:6pt"><span class="fl">Asegurado</span><span class="fv">${escaparHTML(enc.asegurado||'')||'—'}</span></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Perito:</span><span class="fv">${D.perito}</span></div><div class="grid3-cell"><span class="fl">Teléfono Perito:</span><span class="fv">${D.telPerito}</span></div></div></div>
@@ -4010,6 +4015,12 @@ const ExportModal = ({cData, perfil, token, onClose, onExported}) => {
   const [wrdOk,setWrdOk]   = useState(false);
   const [err,setErr]       = useState('');
 
+  // P-30: los PDF de facturas y presupuestos no se incrustan; se entregan aparte.
+  // DT-11: los enlaces de descarga van firmados (con el bucket privado la dirección guardada no abre).
+  const docsAparte = documentosParaRevision(cData);
+  const urlDeDoc = useUrlsFirmadas(docsAparte, token);
+  const pdfsAparte = pdfsParaEntregar(docsAparte.map(d=>({...d,url:urlDeDoc(d)})));
+
   const cDataWithPerito = () => ({...cData, encargo:{...cData.encargo, perito, telPerito, dniPerito:dni}});
 
   // DT-11: antes de exportar, cada archivo del bucket pasa a su enlace firmado.
@@ -4054,6 +4065,15 @@ const ExportModal = ({cData, perfil, token, onClose, onExported}) => {
           <div style={{fontSize:13,color:C.muted}}>Datos de tu perfil de perito. Si los cambias, se guardan para los siguientes informes.</div>
         </div>
         {err&&<div style={{background:C.redBg,border:'1px solid #FECACA',borderRadius:7,padding:'8px 12px',fontSize:14,color:C.red,marginBottom:14}}>{err}</div>}
+        {pdfsAparte.length>0&&<div style={{background:C.blueBg,border:'1px solid #BFDBFE',borderRadius:8,padding:'10px 12px',marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:700,color:C.blue,marginBottom:4}}>PDF para enviar junto al informe</div>
+          <div style={{fontSize:12.5,color:C.muted,marginBottom:6}}>El informe los cita en Anexos, pero no incluye su contenido. Descárgalos y envíalos con él.</div>
+          {pdfsAparte.map(d=>(
+            <div key={d.numero} style={{fontSize:13,marginBottom:2}}>
+              <a href={d.url} download={d.archivo} target="_blank" rel="noopener noreferrer" style={{color:C.blue,textDecoration:"underline",wordBreak:"break-all"}}>{d.archivo}</a>
+            </div>
+          ))}
+        </div>}
         <div style={{display:'flex',gap:10}}>
           <button onClick={handlePDF} disabled={pdfLoad||wrdLoad}
             style={{flex:1,padding:'11px 0',borderRadius:8,border:'none',background:pdfLoad?'#E5E0D8':pdfOk?C.green:C.accent,color:'#fff',fontSize:15,fontWeight:700,cursor:pdfLoad||wrdLoad?'not-allowed':'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',justifyContent:'center',gap:7,transition:'background .2s'}}>
@@ -4271,6 +4291,9 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
   const revision = revisarInforme(cData, {documentos:documentosParaRevision(cData), perito:perfilListo?peritoDesdePerfil(perfil):null});
   const revErrores = revision.filter(r=>r.nivel==="error");
   const revAvisos  = revision.filter(r=>r.nivel==="aviso");
+  // P-29: solo dos errores impiden exportar (ver lib/dominio/revisionInforme.js).
+  const revBloqueantes = erroresBloqueantes(revision);
+  const hayBloqueo = revBloqueantes.length>0;
   const secSemaforo = id => {
     if(revErrores.some(r=>r.secId===id)) return "red";
     if(id==="encargo") return semaforoFromStates(encargoBlockStates(cData.encargo||{}));
@@ -4307,7 +4330,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
   const REV_LABELS = {error_ia:"Error técnico de la IA",modalidad:"Texto incompatible con la modalidad",indemnizacion:"La propuesta de indemnización no cuadra",indemnizacion_ambigua:"No se ha podido verificar la propuesta de indemnización",
     anexo_no_disponible:"Anexo no disponible",anexo_pdf:"Anexo en PDF",anexo_duplicado:"Posible anexo duplicado",
     partida_sin_importe:"Partidas sin importe",sin_documento:"Valoración sin documento adjunto",perito:"Datos del perito"};
-  const revItem = r => ({secId:r.secId,secTitle:SECTION_TITLES[r.secId]||"Informe",label:REV_LABELS[r.codigo]||r.codigo,detalle:r.mensaje,esError:r.nivel==="error"});
+  const revItem = r => ({secId:r.secId,secTitle:SECTION_TITLES[r.secId]||"Informe",label:REV_LABELS[r.codigo]||r.codigo,detalle:r.mensaje,esError:r.nivel==="error",bloquea:!!r.bloquea});
   const pendingList = [];
   [
     ["encargo",encargoBlockStates(cData.encargo||{}),BLOCK_LABELS.encargo],
@@ -4471,7 +4494,10 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
 
       {/* REVISIÓN ANTES DE EXPORTAR — panel lateral con los bloques pendientes de
           las 5 pantallas con formulario. Es un aviso, no un bloqueo: el perito
-          puede exportar igualmente si decide que quiere mandar un borrador. */}
+          puede exportar igualmente si decide que quiere mandar un borrador.
+          Única excepción (P-29): los errores con `bloquea` (propuesta que
+          contradice la tabla; inspección presencial en un expediente documental)
+          ocultan «Exportar igualmente» y el modal de exportación no se abre. */}
       {pendingOpen&&<div onClick={()=>setPendingOpen(false)} style={{position:"fixed",inset:0,background:"rgba(15,18,23,.42)",zIndex:120}}/>}
       <div style={{position:"fixed",top:0,right:0,height:"100%",width:380,maxWidth:"88vw",background:C.bg,
         boxShadow:"-8px 0 32px rgba(0,0,0,.22)",transform:pendingOpen?"translateX(0)":"translateX(100%)",
@@ -4495,7 +4521,11 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
                 <div style={{fontSize:13.5,color:C.muted}}>Los 5 apartados con formulario están rellenados{avisoList.length?". Revisa los avisos de abajo antes de exportar.":". Listo para exportar."}</div>
               </div>
             : <>
-                {pendingBanner&&<div style={{background:C.orangeBg,border:"1px solid #FDE68A",borderRadius:8,padding:"10px 12px",fontSize:13,color:C.orange,marginBottom:14,display:"flex",gap:8,alignItems:"flex-start"}}>
+                {hayBloqueo&&<div style={{background:C.redBg,border:`1px solid ${C.red}`,borderRadius:8,padding:"10px 12px",fontSize:13,color:C.red,marginBottom:14,display:"flex",gap:8,alignItems:"flex-start"}}>
+                  <AlertTriangle size={14} style={{flexShrink:0,marginTop:1}}/>
+                  <span>{revBloqueantes.length===1?"Hay 1 error que impide exportar":`Hay ${revBloqueantes.length} errores que impiden exportar`}: el informe diría algo que no es cierto. Corrígelo y vuelve a exportar.</span>
+                </div>}
+                {pendingBanner&&!hayBloqueo&&<div style={{background:C.orangeBg,border:"1px solid #FDE68A",borderRadius:8,padding:"10px 12px",fontSize:13,color:C.orange,marginBottom:14,display:"flex",gap:8,alignItems:"flex-start"}}>
                   <AlertTriangle size={14} style={{flexShrink:0,marginTop:1}}/>
                   <span>Antes de exportar, revisa estos {pendingList.length} apartados.</span>
                 </div>}
@@ -4507,7 +4537,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
                       ? <AlertTriangle size={13} style={{color:C.red,marginTop:2,flexShrink:0}}/>
                       : <span style={{width:8,height:8,borderRadius:"50%",background:C.orange,marginTop:5,flexShrink:0}}/>}
                     <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:13.5,fontWeight:600,color:C.ink}}>{it.secTitle} — {it.label}</div>
+                      <div style={{fontSize:13.5,fontWeight:600,color:C.ink}}>{it.secTitle} — {it.label}{it.bloquea&&<span style={{marginLeft:8,fontSize:10.5,fontWeight:700,color:C.red,textTransform:"uppercase",letterSpacing:".05em"}}>Impide exportar</span>}</div>
                       {it.esError&&<div style={{fontSize:12.5,color:C.red,marginTop:2}}>{it.detalle||"Hay un dato que no cuadra, no es que falte rellenarlo"}</div>}
                     </div>
                     <ChevronRight size={14} style={{color:C.muted,flexShrink:0,marginTop:3}}/>
@@ -4529,7 +4559,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
             ))}
           </>}
         </div>
-        {pendingBanner&&pendingList.length>0&&<div style={{borderTop:`1px solid ${C.border}`,padding:"14px 18px",flexShrink:0}}>
+        {pendingBanner&&pendingList.length>0&&!hayBloqueo&&<div style={{borderTop:`1px solid ${C.border}`,padding:"14px 18px",flexShrink:0}}>
           <button onClick={()=>{setPendingOpen(false);setExportOpen(true);}}
             style={{width:"100%",background:"none",border:"none",color:C.muted,fontSize:12.5,fontFamily:"inherit",cursor:"pointer",textDecoration:"underline"}}>
             Exportar igualmente, sin revisar
@@ -4542,7 +4572,7 @@ const ReportEditor = ({cData,onUpdate,onBack,user,token,perfil,perfilListo,sideb
         </div>}
       </div>
 
-      {exportOpen&&<ExportModal cData={cData} perfil={perfil} token={token} onClose={()=>setExportOpen(false)} onExported={onExported}/>}
+      {exportOpen&&!hayBloqueo&&<ExportModal cData={cData} perfil={perfil} token={token} onClose={()=>setExportOpen(false)} onExported={onExported}/>}
       <link rel="stylesheet" href={FONT}/>
       <style>{css}</style>
     </div>

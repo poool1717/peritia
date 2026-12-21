@@ -96,3 +96,10 @@ describe("guardia DT-11 en Peritia.jsx", () => {
     expect(src).toMatch(/return \{url:`\$\{ANEXOS_PUBLIC_PREFIX\}\$\{path\}`, path, type\}/);
   });
 });
+
+describe("DT-11: la descarga de PDF de la ventana de exportación usa enlaces firmados", () => {
+  const src = readFileSync(new URL("../components/Peritia.jsx", import.meta.url), "utf8");
+  it("pdfsParaEntregar recibe las direcciones ya firmadas", () => {
+    expect(src).toMatch(/pdfsParaEntregar\(docsAparte\.map\(d=>\(\{\.\.\.d,url:urlDeDoc\(d\)\}\)\)\)/);
+  });
+});
