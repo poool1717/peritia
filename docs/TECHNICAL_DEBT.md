@@ -396,6 +396,8 @@ ausencia de `.github/`.
 
 ## DT-11 · Bucket de anexos público
 
+> **Estado (21 dic 2026): fase 1 hecha, bucket aún público.** La app ya firma enlaces (`lib/dominio/anexosAlmacen.js`) y funciona con ambos modos. Falta cerrar el bucket (borradores en `docs/dt11/`, sin ejecutar).
+
 **Problema.** El bucket `anexos` concede lectura al rol `public`. Fotografías del
 interior de domicilios, facturas y documentos del expediente son accesibles por
 URL, sin sesión.
