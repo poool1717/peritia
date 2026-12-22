@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 21 diciembre 2026 (sesión 32, **nueva pantalla de Inicio y arreglos para móvil** (fase A del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 759 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 33, **partidas en tarjetas en el móvil, fotos desde la visita y origen de cada dato** (las tres mejoras aprobadas por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 788 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+
+**Anterior:** 21 diciembre 2026 (sesión 32, **nueva pantalla de Inicio y arreglos para móvil** (fase A del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 759 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
 **Anterior:** 21 diciembre 2026 (Catastro: consulta por referencia del encargo, uso del inmueble y aviso de varios inmuebles — ver «Catastro» más abajo)
 
@@ -40,6 +42,13 @@
 ---
 
 ## Estado actual
+
+### Sesión 33 — partidas en móvil, fotos desde la visita y origen de cada dato
+- **Partidas en tarjetas (móvil, hasta 767 px):** la tabla de la Sección 3 se sustituye por tarjetas con «Editar partida». Usan las mismas funciones y el mismo `calcPartida` que la tabla. En tableta y ordenador, la tabla sigue igual.
+- **Fotos desde la visita:** en Inicio y en el editor (móvil), botón «Fotos»; en Anexos, «Hacer foto» abre la cámara. La foto se reduce a 2400 px de lado mayor y entra en el reportaje con pies rápidos (el pie se imprime). Si falla la subida, queda a la vista con «Reintentar»; lo que termina de subir con el expediente cerrado entra solo al volver. **Límite:** las fotos pendientes viven en memoria; si se cierra la página se pierden (avisa antes). Regla en `lib/dominio/fotosVisita.js`. Mismo bucket y mismo mecanismo de subida.
+- **Origen de cada dato:** las dos lecturas de PDF piden también página y frase (`origenes`). Bajo cada campo aparece «Encargo/Póliza, página N»; al desplegar, la frase. La app comprueba que la frase contiene el dato y, si no, lo marca «Compruébalo». La página la indica la IA y no se verifica. Se guarda dentro de `encargo.trazaIA` (sin migración). Si el bloque `origenes` rompe el JSON, se descarta solo ese bloque. Los PDF no se guardan: «Ver en el PDF» funciona mientras la página está abierta; después se vuelve a elegir el archivo y se comprueba con su huella. Expedientes anteriores: no muestran origen. Regla en `lib/dominio/origenDatos.js`.
+- **Sin comprobar:** cámara en un teléfono real y calidad de las páginas/frases con la IA real (aquí se ha simulado su respuesta).
+- **Detectado, sin tocar:** `parseCap("25.000")` devuelve 25, no 25.000. A la IA se le pide «solo el número», pero si un capital llega con punto de miles y sin decimales se leería mil veces menor. Cambiarlo afecta a cálculos: requiere el visto bueno de Pol.
 
 ### Sesión 32 — Inicio nuevo y adaptación a móvil (fase A del rediseño)
 - **Inicio:** saludo, «Continúa donde lo dejaste», tiempo medio de trabajo por informe (solo si hay informes terminados con medición; no se dice «ahorrado» porque falta el dato de partida), búsqueda única, botones por estado y tarjetas grandes con «Empezar / Continuar / Revisar / Abrir». La tabla sigue en «Ver como tabla».
@@ -557,6 +566,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Dos subidas de anexos a la vez, o salir durante una, podían perder archivos o pisar otros cambios (sesión 33) | Al terminar, `addFiles` escribía sobre los anexos de cuando empezó | Escribe sobre los más recientes (`updLatest`); si el expediente está cerrado, entran al volver |
 | En el móvil no se veían «Pendientes» ni «Exportar» en el editor (sesión 32) | La altura fija de 50 px de la barra superior, escrita en el propio elemento, anulaba la regla de móvil | La regla de móvil usa `!important`; el consumo de API se oculta en móvil |
 | En el móvil, «Siguiente» quedaba cortado en las Secciones 2, 3, 4 y Anexos (sesión 32) | Tres botones en una sola fila | En móvil se apilan a todo el ancho |
 | Recargar la página cerraba la sesión (DT-03, sesión 31) | La sesión solo vivía en memoria | Se guarda en `localStorage` solo la llave de renovación (nunca contraseña ni token de acceso), separada por base de datos. Al abrir se canjea por una sesión nueva (`lib/dominio/sesionGuardada.js`); Supabase la rota en cada canje, así que `applySession` guarda la última. Cerrar sesión la borra; si la llave caduca o la cuenta está bloqueada se borra; sin red se conserva |
@@ -670,7 +680,8 @@ Datos hardcodeados:
 
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
-- [ ] **Partidas de la Sección 3 en tarjetas en móvil:** hoy la tabla se desliza de lado.
+- [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
+- [ ] **Decidir sobre `parseCap` y el punto de miles** (sesión 33): «25.000» se lee como 25.
 - [ ] **Prueba manual del informe 27603166 en la app de test** (sesión 30): el panel de revisión debe marcar el texto de 1.1 («inspección ocular» en documental) y el aviso de los dos presupuestos con el mismo nombre; el informe ya no debe llevar el error de la API, ni «0,00 €», ni asteriscos.
 - [ ] **Prueba manual de la revisión corregida** (sesión 30): expediente documental con «el fontanero acudió al domicilio» en 2.1 (sin incidencia); propuesta editada con la franquicia entre paréntesis (sin incidencia); abrir la Sección 4 de un expediente antiguo sin tocar nada (no debe marcarse como modificado).
 - [ ] **Prueba manual de P-29/P-30/P-31 en la app de test** (sesión 31): editar la propuesta de indemnización para que no cuadre y comprobar que no sale «Exportar igualmente»; con un presupuesto en PDF, comprobar que la ventana de exportación lo ofrece para descargar; comprobar la portada con una franquicia (dos cifras distintas).

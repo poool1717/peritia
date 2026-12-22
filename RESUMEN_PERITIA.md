@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 4870 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 5093 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -68,7 +68,7 @@ App (Root) — auth state (user, token, sidebarOpen)
 | # | Dónde | Qué hace | max_tokens |
 |---|---|---|---|
 | 1 | UploadEncargo | Extrae 24 campos del encargo PDF | 4000 |
-| 2 | UploadEncargo | Extrae capitales, umbrales y coberturas de la póliza PDF (incluye texto de cobertura de las 7 garantías: INCEN/DAGUA/RGEXT/ROBO/DELEC/RCEXP/RCLOC) | 8000 |
+| 2 | UploadEncargo | Extrae capitales, umbrales y coberturas de la póliza PDF (incluye texto de cobertura de las 7 garantías: INCEN/DAGUA/RGEXT/ROBO/DELEC/RCEXP/RCLOC) y, como en la llamada 1, la página y la frase de cada dato (`origenes`) | 8500 |
 | 3 | Sec1 (Instant Payment) | Mejora el texto documental | 1500 |
 | 4 | Sec2 | Mejora texto de causas y circunstancias | 1500 |
 | 5 | Sec2 | Redacta párrafo pericial meteorológico desde datos XEMA | 1500 |
