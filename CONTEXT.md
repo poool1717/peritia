@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 43, **generar, revisar y ampliar el informe en una sola pantalla**: entregas 2, 3 y 4 de la metodología, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (lo nuevo va dentro del JSON de `encargo` y `s3`). 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 44, **los avisos de lectura de documentos dicen «PeritIA está leyendo…»** en vez de «La IA está leyendo…», a petición de Pol. Solo textos de pantalla. 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 43, **generar, revisar y ampliar el informe en una sola pantalla**: entregas 2, 3 y 4 de la metodología, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (lo nuevo va dentro del JSON de `encargo` y `s3`). 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 42, **panel de documentos y fecha de visita**: entrega 1 de la nueva metodología aprobada por Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (los datos nuevos van dentro del JSON de `encargo` y `anexos`). 904 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
@@ -556,6 +558,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 ## Lo que está completado y funcionando
 
+- ✅ Los avisos de espera al leer documentos nombran a PeritIA, no a «la IA» (sesión 44). Los que avisan de que un texto lo ha redactado la IA siguen igual.
 - ✅ Generar informe, informe completo editable y documentos añadidos después (`components/RevisarInforme.jsx`, `lib/dominio/generarInforme.js`, `informeEditable.js`, `nuevosDocumentos.js`, sesión 43).
 - ✅ Panel de documentos (`components/PanelDocumentos.jsx`, `lib/dominio/panelDocumentos.js`, sesión 42), fecha de visita en el informe y pestaña «Otros» en Anexos.
 - ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37).
