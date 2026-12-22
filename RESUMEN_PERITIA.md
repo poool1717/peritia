@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 5031 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 5194 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -49,7 +49,7 @@ App (Root) — auth state (user, token)
 
 ## Componentes base
 
-`Spin` · `Inp` · `EuroInput` · `Sel` · `Txt` · `AutoTextarea` · `Btn` · `Card` · `SecTitle` · `SectionLabel` · `InfoRow` · `VoiceBox` · `NavBottom` · `Logo` · `DropZone` · `PantallaExportar` · `TamanoLetra` · `AvisoCaja` · `LoginScreen` · `SecEncargo` · `MeteoTabla` · `ZoneLabel` · `ContextBar` · `ResultTable` · `AutoBadge` · `Formula` · `TestBadge`
+`Spin` · `Inp` · `EuroInput` · `Sel` · `Txt` · `AutoTextarea` · `Btn` · `Card` · `SecTitle` · `SectionLabel` · `InfoRow` · `VoiceBox` · `NavBottom` · `Cabecera` · `Logo` · `DropZone` · `PantallaExportar` · `TamanoLetra` · `AvisoCaja` · `LoginScreen` · `SecEncargo` · `MeteoTabla` · `ZoneLabel` · `ContextBar` · `ResultTable` · `AutoBadge` · `Formula` · `TestBadge`
 
 > **`TestBadge`** (sesión 22) — aviso fijo "ENTORNO DE PRUEBAS" en las 4 pantallas de la app. Se muestra solo cuando `SB_URL` no coincide con la de producción (`ES_TEST`), así que no depende de acordarse de activar ni desactivar nada a mano.
 
@@ -282,7 +282,7 @@ Funciones: `is_admin()`, `mi_cuenta()` (→ `{es_admin, bloqueado}`, la usan la 
 ## UX y navegación
 
 - **Pasos del editor** — sustituyen al menú lateral y a la franja de accesos (sesión 35). Estados: Listo, A medias, Pendiente, Opcional, Revisar. Salen de las mismas funciones que el estado de cada bloque.
-- **Tamaño de letra** — normal, grande y muy grande. Amplía la página con `html{zoom:var(--letra)}`; las alturas de pantalla se dividen entre `--letra`. Se guarda en el navegador (`peritia_letra`), no en Supabase. No afecta al PDF ni al Word.
+- **Navegación** — cada pantalla y paso tiene su dirección (`lib/dominio/rutas.js`); `App` la sincroniza con el historial del navegador. `Cabecera` es el menú común: arriba en ordenador, abajo en móvil. `NavBottom` se queda fijo al pie.
 - **Editor a pantalla completa** — el contenedor del editor (`.editor-shell`) mide exactamente el alto de la ventana (`100vh`/`100dvh`, `overflow:hidden`), así que el único elemento que hace scroll es el panel de contenido: la cabecera y los pasos quedan fijos. Al cambiar de sección ese panel vuelve al principio automáticamente.
 - **Sistema de 3 zonas** — las 6 secciones del editor (Sec0-4 + Anexos) se organizan en Contexto (`ContextBar`) · Tu trabajo (`ZoneLabel`) · Resultado (`ResultTable`). Cambios notables por sección: en Sec1, Catastro y Tipo de Arquitectura viven en una sola tarjeta "Superficie y Arquitectura", y Continente/Contenido se resumen en una tabla de 2 filas en vez de dos cajas de color; en Sec3, "Parámetros de Garantía" se pliega tras la tira de contexto (enlace "Editar parámetros"), el modo de valoración y su acción (Generar tabla, o Perceptor+Facturas) viven en una sola tarjeta "Cómo se valora", y "¿Hay perjudicados?" se pliega a una línea cuando no hay ninguno.
 - **Sec 0 "Datos del Encargo"** — primera sección del editor, todos los campos extraídos son editables.

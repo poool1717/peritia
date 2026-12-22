@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { PASOS, estadoPaso, filasRevision } from "../lib/dominio/pasosInforme.js";
-import { leerTamano, guardarTamano } from "../lib/dominio/tamanoLetra.js";
 
 describe("estado de cada paso", () => {
   it.each([
@@ -35,21 +34,5 @@ describe("comprobación final", () => {
     const r = filasRevision({ pendientes });
     expect(r.flatMap(f => f.pendientes)).toHaveLength(3);
     expect(fila(r, "informe").pendientes).toHaveLength(2);
-  });
-});
-
-describe("tamaño de letra", () => {
-  const almacen = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
-  it("se recuerda", () => {
-    const a = almacen();
-    expect(leerTamano(a).id).toBe("normal");
-    guardarTamano(a, "muy-grande");
-    expect(leerTamano(a).zoom).toBe(1.25);
-  });
-  it("sin almacén o con un valor raro, letra normal", () => {
-    expect(leerTamano(undefined).id).toBe("normal");
-    const a = almacen(); a.setItem("peritia_letra", "gigante");
-    expect(leerTamano(a).id).toBe("normal");
-    expect(() => guardarTamano(undefined, "grande")).not.toThrow();
   });
 });
