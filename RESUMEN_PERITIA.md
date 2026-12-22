@@ -43,7 +43,7 @@ App (Root) — auth state (user, token)
 
 **Proxy meteo:** `pages/api/meteocat.js` — consulta datos abiertos XEMA (Socrata: estaciones `yqwd-vj5e`, medidos `nzvn-apee`) + geocodificación Nominatim. Recibe dirección + fecha, devuelve estación más cercana y resumen del día (racha máx, viento medio, lluvia máx/h y total) + una captura del mapa (estación + lugar del siniestro, vía `staticmap.openstreetmap.de`, sin clave de pago) que se adjunta automáticamente en Anexos → Info Meteosim. Solo Catalunya.
 
-**Catastro:** la consulta sale del navegador del perito, porque el Catastro rechaza a nuestro servidor (`consultarInmueble`, en `lib/dominio/catastro.js`): `Consulta_RCCOOR`, `Consulta_CPMRC`, `Consulta_DNPRC` y el mapa WMS 1.1.1. `pages/api/catastro.js` solo localiza la dirección (Nominatim/Photon) e indica si ha encontrado el número exacto.
+**Catastro:** la consulta sale del navegador del perito, porque el Catastro rechaza a nuestro servidor (`consultarInmueble`, en `lib/dominio/catastro.js`): `Consulta_RCCOOR`, `Consulta_CPMRC`, `Consulta_DNPRC` y el mapa WMS 1.1.1. `pages/api/catastro.js` solo localiza la dirección (Nominatim/Photon) e indica si es la finca pedida: calle, número y municipio se comprueban en `lib/dominio/direcciones.js`.
 
 ---
 

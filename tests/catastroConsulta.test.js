@@ -74,9 +74,22 @@ describe("api/catastro: buscar la dirección", () => {
     return salida;
   };
   it("distingue el número exacto de la calle", async () => {
-    const n = (rango) => () => [{ lat: "41.1", lon: "1.2", place_rank: rango }];
+    const n = (rango) => () => [{ lat: "41.1", lon: "1.2", place_rank: rango, address: { road: "Calle Ficticia", city: "Tarragona", ...(rango >= 30 && { house_number: "1" }) } }];
     expect(await llamar(DIR, n(30))).toEqual(PUNTO);
     expect((await llamar(DIR, n(26))).exacta).toBe(false);
+  });
+  it("no da por buena otra calle ni otro municipio con el mismo número", async () => {
+    const r = (address) => () => [{ lat: "41.1", lon: "1.2", place_rank: 30, address: { road: "Calle Ficticia", house_number: "1", city: "Tarragona", ...address } }];
+    expect((await llamar(DIR, r({}))).exacta).toBe(true);
+    expect((await llamar(DIR, r({ road: "Avenida Ficticia" }))).exacta).toBe(false);
+    expect((await llamar(DIR, r({ city: "Reus" }))).exacta).toBe(false);
+    expect((await llamar(DIR, r({ house_number: "11" }))).exacta).toBe(false);
+  });
+  it("busca sin el piso y sin abreviaturas", async () => {
+    const urls = [];
+    await llamar({ direccion: "CL FICTICIA 1 3º A", municipio: "Tarragona" }, (u) => { urls.push(decodeURIComponent(u).replace(/\+/g, " ")); return []; });
+    expect(urls[0]).toContain("street=1 Calle FICTICIA");
+    expect(urls.join()).not.toContain("3º");
   });
   it("si no encuentra la calle, no usa el centro del municipio", async () => {
     const r = await llamar(DIR, (u) => (u.includes("nominatim") ? [] : { features: [] }));
