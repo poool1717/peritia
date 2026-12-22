@@ -1,7 +1,7 @@
 // Lectura de las respuestas del Catastro. Los XML son simulados (no son de un expediente real)
 // y siguen la estructura documentada de la Sede Electrónica.
 import { describe, it, expect } from "vitest";
-import { normalizarRC, parsearRCCOOR, parsearCPMRC, parsearDNPRC } from "../lib/dominio/catastro.js";
+import { normalizarRC, parsearRCCOOR, parsearCPMRC, parsearDNPRC, avisoSinDatos } from "../lib/dominio/catastro.js";
 
 const unidad = (sfc, ant, luso) =>
   `<bi><debi><luso>${luso}</luso><sfc>${sfc}</sfc><ant>${ant}</ant></debi></bi>`;
@@ -53,5 +53,17 @@ describe("parsearDNPRC", () => {
   it("sin datos devuelve el error del Catastro", () => {
     const r = parsearDNPRC("<lerr><err><des>LA REFERENCIA NO EXISTE</des></err></lerr>");
     expect(r).toEqual({ ok: false, error: "LA REFERENCIA NO EXISTE" });
+  });
+});
+
+describe("avisoSinDatos", () => {
+  it("no avisa si han llegado los datos", () => {
+    expect(avisoSinDatos({ ok: true, superficie: 90 })).toBeNull();
+  });
+  it("distingue un Catastro que no responde de una referencia sin datos", () => {
+    expect(avisoSinDatos({ ok: false, sinRespuesta: true })).toContain("no responde");
+    const r = avisoSinDatos({ ok: false, error: "LA REFERENCIA CATASTRAL NO EXISTE" });
+    expect(r).toContain("LA REFERENCIA CATASTRAL NO EXISTE");
+    expect(r).not.toContain("no responde");
   });
 });

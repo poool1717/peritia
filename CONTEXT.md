@@ -1,7 +1,15 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 34, **los importes con punto de miles y sin decimales se leen bien**: «25.000» son 25.000 €, no 25 €. Corregido a petición expresa de Pol. Cambia la lectura de importes, no las fórmulas ni el baremo. 791 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 38, **navegación completa y tamaño de letra único**, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase. 830 tests. Rama `claude/project-thread-rfd9za`, que incluye la PR #38; PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 37, **«Mi perfil» y guía de primer uso**: pantalla para editar nombre, teléfono y DNI del perito y ventana de cuatro pasos que se abre la primera vez. Sin cambios en cálculo, baremo, coberturas ni Supabase (usa las columnas ya existentes de `perfiles`). 827 tests. Rama `claude/project-thread-ykckz0`)
+
+**Anterior:** 22 diciembre 2026 (sesión 36, **corregidos cinco fallos encontrados al probar toda la app**, tres de ellos con pérdida de datos. Sin cambios en cálculo, baremo, coberturas ni Supabase. 814 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 35, **nuevo encargo, editor por pasos, pantalla de exportar y tamaño de letra** (fases B, C y D del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 803 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 34, **los importes con punto de miles y sin decimales se leen bien**: «25.000» son 25.000 €, no 25 €. Corregido a petición expresa de Pol. Cambia la lectura de importes, no las fórmulas ni el baremo. 791 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 33, **partidas en tarjetas en el móvil, fotos desde la visita y origen de cada dato** (las tres mejoras aprobadas por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 788 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
@@ -45,6 +53,33 @@
 
 ## Estado actual
 
+### Sesión 38 — navegación y letra estándar
+- ✅ «Atrás» y «Adelante» del navegador o del móvil cambian de pantalla y de paso, en vez de sacar de la app. Cada pantalla tiene su dirección (`lib/dominio/rutas.js`); solo lleva el identificador interno del expediente.
+- ✅ Al recargar se sigue en el mismo informe y paso.
+- ✅ Mismo menú en Inicio, Nuevo encargo y Mi perfil (`Cabecera`): arriba en ordenador, abajo en móvil.
+- ✅ «Anterior» y «Siguiente» siempre a la vista al pie de cada paso; «Volver al informe» en Exportar.
+- ✅ Antes de salir con un encargo o un perfil a medias se pregunta, se salga por donde se salga.
+- ✅ Inicio recuerda búsqueda, filtros y altura de la lista al volver de un informe.
+- ✅ Retirado el selector de tamaño de letra (decisión de Pol): queda el tamaño normal.
+
+### Sesión 36 — cinco fallos encontrados al probar toda la app
+- ✅ Lo que se escribe mientras la IA responde ya no se borra, ni reaparece el expediente anterior.
+- ✅ Cada expediente tiene su propia espera de guardado (`lib/dominio/colaGuardado.js`). Al volver a Inicio y al salir se guarda ya; si no se puede, se pregunta antes de salir.
+- ✅ La captura del Catastro o del tiempo ya no borra los datos que la propia consulta acaba de rellenar.
+- ✅ Si falla el borrado de un encargo, sigue en la lista y se avisa.
+- ✅ Si el Catastro no responde, se dice y se remite a la consulta manual (antes, con referencia, la app decía que había ido bien).
+- ✅ **Catastro consultado desde el navegador** (`consultarInmueble`, en `lib/dominio/catastro.js`). El Catastro corta las conexiones de nuestro servidor, también desde París, y sí contesta a un móvil y a una página web (comprobado por Pol). `/api/catastro` ya solo busca la dirección en el mapa.
+- El mapa se pide en WMS 1.1.1 (`srs`, longitud primero): el servicio oficial no admite la 1.3.0 que se usaba.
+- Si no se encuentra el número exacto de la calle, no se rellenan datos: serían de otra finca. Se pide la referencia catastral.
+
+### Sesión 35 — nuevo encargo, editor por pasos, exportar y tamaño de letra (fases B, C y D)
+- **Nuevo encargo:** dos zonas grandes para encargo y póliza, avance real de la lectura (encargo, póliza, datos) y pantalla «Esto es lo que he encontrado. ¿Está bien?», con los campos leídos por la IA en azul y un aviso de lo que falta o conviene comprobar. También se puede «Rellenar sin documentos».
+- **Redactar:** 7 pasos con círculos y estado en palabras; sustituyen al menú lateral y a la franja de accesos. Ayuda «¿Qué tengo que hacer aquí?» en cada paso (se puede plegar y se recuerda). Botones grandes «Anterior», «Guardar ahora» y «Siguiente: …».
+- **Exportar:** pantalla propia en lugar del panel de pendientes y la ventana de exportar. Mantiene P-29: los dos errores que impiden exportar desactivan las descargas; lo demás avisa.
+- **Tamaño de letra:** tres tamaños, en Inicio y al pie del editor (retirado en la sesión 38).
+- **No se ha hecho de la maqueta:** marcar cada partida como «Correcta/Revisar» según si la depreciación es «alta». Exigiría fijar un criterio profesional que no existe.
+- **Comprobado** con datos e IA simulados entre 320 y 1920 px, con los tres tamaños de letra repartidos entre los anchos. Falta un teléfono real, la IA real y guardar el PDF desde el diálogo de imprimir.
+
 ### Sesión 33 — partidas en móvil, fotos desde la visita y origen de cada dato
 - **Partidas en tarjetas (móvil, hasta 767 px):** la tabla de la Sección 3 se sustituye por tarjetas con «Editar partida». Usan las mismas funciones y el mismo `calcPartida` que la tabla. En tableta y ordenador, la tabla sigue igual.
 - **Fotos desde la visita:** en Inicio y en el editor (móvil), botón «Fotos»; en Anexos, «Hacer foto» abre la cámara. La foto se reduce a 2400 px de lado mayor y entra en el reportaje con pies rápidos (el pie se imprime). Si falla la subida, queda a la vista con «Reintentar»; lo que termina de subir con el expediente cerrado entra solo al volver. **Límite:** las fotos pendientes viven en memoria; si se cierra la página se pierden (avisa antes). Regla en `lib/dominio/fotosVisita.js`. Mismo bucket y mismo mecanismo de subida.
@@ -57,7 +92,7 @@
 - **Sin menú lateral en Inicio:** Admin y Salir pasan a la cabecera. El editor conserva el suyo.
 - El botón de cada expediente abre el editor en la pantalla que toca. Reglas en `lib/dominio/panelInicio.js`. «Sección hecha» sigue siendo la regla de siempre (más de dos datos guardados), que es aproximada.
 - **Comprobado** con datos simulados en 320, 360, 390, 768, 844, 1024, 1440 y 1920 px. Falta probarlo en un teléfono de verdad.
-- **Fases siguientes:** B (nuevo encargo), C (redactar), D (exportar y tamaño de letra).
+- **Fases siguientes:** B, C y D, hechas en la sesión 35.
 
 ### Catastro — consulta más precisa (sin cambios de cálculo)
 - Si el encargo trae referencia catastral, la consulta la usa directamente en vez de adivinar la parcela por coordenadas de la dirección.
@@ -482,6 +517,8 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 ## Lo que está completado y funcionando
 
+- ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37). Pendiente: logo y firma escaneada (necesitan almacenamiento en Supabase: permiso de Pol) y botón de comentarios (falta decidir dónde llegan).
+
 ### Core
 - [x] **Panel de administración — Fase 1 (sesión 22):** Inicio, Ingresos (cobros manuales), Costes y margen, Peritos (plan, cuota, notas, bloqueo), Informes (metadatos) y Ajustes. Migración aplicada en Supabase; pendiente de validar en producción tras fusionar.
 - [x] **Proxy de IA protegido (sesión 22):** solo usuarios con sesión y no bloqueados; coste de cada llamada registrado en `uso_ia`.
@@ -569,6 +606,14 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 | Problema | Causa | Solución |
 |---|---|---|
 | Un trozo de clave de Anthropic estaba escrito en `RESUMEN_PERITIA.md` | Se copió la clave al documentar la infraestructura | Sustituido por el nombre de la variable `ANTHROPIC_API_KEY`. El texto sigue en el historial de git; la rotación de la clave la decide Pol |
+| «Atrás» sacaba de la app y recargar volvía a Inicio (sesión 38) | Las pantallas no tenían dirección propia | Dirección por pantalla y paso |
+| Lo escrito mientras la IA respondía se borraba, o se abría otra vez el expediente anterior (sesión 36) | El contador de tokens guardaba una copia antigua del expediente | Todo parte de la versión más reciente y, si se ha cambiado de expediente, se descarta |
+| Se perdían los cambios de los últimos 5 segundos al editar otro expediente o salir (sesión 36) | Un solo temporizador para toda la app | Una espera por expediente y guardado inmediato al volver a Inicio o salir |
+| Al llegar el mapa del Catastro o del tiempo se borraban los datos recién rellenados (sesión 36) | La captura se añadía sobre una copia antigua | Se añade sobre la versión más reciente |
+| Un encargo que no se podía eliminar desaparecía y volvía al recargar (sesión 36) | No se miraba la respuesta del borrado | Sigue en la lista y sale un aviso |
+| «Consultar Catastro» no traía nada en la versión publicada (sesión 36) | El Catastro rechaza a nuestro servidor | La consulta sale del navegador del perito |
+| Con el Catastro caído, la app decía «datos añadidos» (sesión 36) | El proxy devolvía éxito sin datos | Devuelve error y remite a la consulta manual |
+| Al pulsar PDF, el botón decía «Abierto en nueva pestaña» y el error pedía activar ventanas emergentes (sesión 35) | Texto antiguo: el PDF sale por la ventana de imprimir | El botón explica «elige Guardar como PDF» |
 | Un capital o una franquicia escritos «25.000» se leían como 25 € y salía un infraseguro falso (sesión 34) | `parseCap` tomaba el punto como decimal si no había coma | Los grupos de tres cifras tras punto son miles; los campos de importe enseñan lo mismo que usa el cálculo |
 | Dos subidas de anexos a la vez, o salir durante una, podían perder archivos o pisar otros cambios (sesión 33) | Al terminar, `addFiles` escribía sobre los anexos de cuando empezó | Escribe sobre los más recientes (`updLatest`); si el expediente está cerrado, entran al volver |
 | En el móvil no se veían «Pendientes» ni «Exportar» en el editor (sesión 32) | La altura fija de 50 px de la barra superior, escrita en el propio elemento, anulaba la regla de móvil | La regla de móvil usa `!important`; el consumo de API se oculta en móvil |
@@ -684,6 +729,9 @@ Datos hardcodeados:
 
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
+- [ ] **Catastro:** datos y mapa comprobados por Pol con el servicio real desde una página de prueba; falta probar el botón de la app con una dirección pública, con y sin referencia.
+- [ ] **Prueba manual de la navegación** en un móvil real: gesto de atrás y menú de abajo.
+- [ ] **Prueba manual de la sesión 35** en la versión de pruebas: recorrido completo con un encargo ficticio e IA real, los tres tamaños de letra, y descargar PDF y Word desde un teléfono.
 - [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
 - [ ] **Revisar expedientes de prueba creados antes de la sesión 34:** si un capital se guardó ya como 25 en vez de 25.000, no se corrige solo; hay que reescribirlo en Datos del Encargo.
 - [ ] **Prueba manual del informe 27603166 en la app de test** (sesión 30): el panel de revisión debe marcar el texto de 1.1 («inspección ocular» en documental) y el aviso de los dos presupuestos con el mismo nombre; el informe ya no debe llevar el error de la API, ni «0,00 €», ni asteriscos.
