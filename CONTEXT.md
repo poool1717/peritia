@@ -623,6 +623,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Un trozo de clave de Anthropic estaba escrito en `RESUMEN_PERITIA.md` | Se copió la clave al documentar la infraestructura | Sustituido por el nombre de la variable `ANTHROPIC_API_KEY`. El texto sigue en el historial de git; la rotación de la clave la decide Pol |
 | Una estación sin medidor de viento daba «0 km/h» y «No supera umbral» (sesión 40) | La falta de dato se convertía en 0 | Sin dato es «Sin datos»; se busca otra estación que lo mida |
 | Rachas del principio o el final del día fuera de la consulta, y hora de la racha con 1 o 2 h menos (sesión 40) | Se usaba la hora universal como si fuera la española | Se convierte a hora española |
 | «Consultar Catastro» podía traer datos de otra finca: «CL ALCALA 48» de Madrid iba a Benidorm (sesión 39) | Se aceptaba el primer resultado del mapa con número, sin mirar calle ni municipio | Se comprueban calle, número y municipio |

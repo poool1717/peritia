@@ -34,7 +34,7 @@ App (Root) — auth state (user, token)
 | **Vercel** | `peritia` · `prj_FlGP4bJXDO8w52vUE2ahNzLcseoz` | US East | ✅ Activo |
 | **Supabase** | `PeritIA` · `yrulaaxdusvmzohugmnc` | EU West 1 (Irlanda) | ✅ Activo (producción) |
 | **Supabase (test)** | `PeritIA-test` · `yvconlqtetxvyzxkhxib` | EU West 1 (Irlanda) | ✅ Activo (sesión 22, plan gratuito, vacío) |
-| **Anthropic API** | `sk-ant-api03-uSjEaVJD...` | — | ✅ Configurada en Vercel env, compartida entre producción y test |
+| **Anthropic API** | `ANTHROPIC_API_KEY` (variable en Vercel) | — | ✅ Configurada en Vercel env, compartida entre producción y test |
 | **GitHub** | `poool1717/peritia` | — | ✅ Auto-deploy en push a main · rama `test` para el entorno paralelo |
 
 `SB_URL`/`SB_KEY` (cliente de Supabase en `Peritia.jsx`) ya no van escritos en el código: se leen de `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`, con los valores de producción como respaldo si esas variables no están definidas. Así se decide desde Vercel (por ámbito Production/Preview) a qué base de datos apunta cada despliegue, en vez de en el código.
