@@ -29,6 +29,10 @@ describe("estado y siguiente paso", () => {
     expect(siguientePaso(caso(4))).toEqual({ seccion: "informe", accion: "Revisar" });
     expect(siguientePaso(caso(4, { estado: "exportado" }))).toEqual({ seccion: "encargo", accion: "Abrir" });
   });
+  it("lo que se hizo con «Generar informe» se abre entero", () => {
+    expect(siguientePaso(caso(2, { encargo: { generado: {} } }))).toEqual({ seccion: "revisar", accion: "Revisar" });
+    expect(siguientePaso(caso(4, { estado: "exportado", encargo: { generado: {} } }))).toEqual({ seccion: "revisar", accion: "Abrir" });
+  });
 });
 
 describe("búsqueda", () => {

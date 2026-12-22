@@ -14,6 +14,12 @@ describe("dirección de cada pantalla", () => {
   });
 });
 
+it("el informe completo tiene su propia dirección", () => {
+  const lugar = { vista: "editor", caso: "abc", paso: "revisar" };
+  expect(leerRuta(rutaDe(lugar))).toEqual(lugar);
+  expect(tituloDe(lugar)).toBe("Revisar informe · PERIT.IA");
+});
+
 describe("creaPaso: a dónde vuelve «Atrás»", () => {
   const ed = (o) => ({ vista: "editor", local: "local_1", caso: "local_1", paso: "s1", ...o });
   it("cambiar de pantalla, de paso o de expediente se puede deshacer con Atrás", () => {
