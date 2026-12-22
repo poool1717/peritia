@@ -1,10 +1,11 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import Router from "next/router";
 import {
   FileText, MapPin, AlertTriangle, List, FileCheck, DollarSign,
   Camera, Upload, Mic, MicOff, Loader2, Check, ChevronRight, ChevronLeft, ChevronDown,
   Plus, X, Search, Home, Sparkles, Shield, Building2, Image,
   FileImage, Receipt, Save, Eye, RefreshCw, Edit3, Trash2, GripVertical,
-  ExternalLink, Mail, Info, FlaskConical, Clock,
+  ExternalLink, Mail, Info, FlaskConical, Clock, User, HelpCircle,
 } from "lucide-react";
 import AdminPanel from "./Admin";
 import { resolverSupabase } from "../lib/supabase/config.js";
@@ -26,13 +27,14 @@ import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
 import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
 import { crearColaGuardado } from "../lib/dominio/colaGuardado.js";
+import { PASOS_GUIA, guiaPendiente, marcarGuiaVista, avisosPerfil } from "../lib/dominio/guiaInicio.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
 import { origenDato, instruccionOrigenes, sinBloqueOrigenes, CAMPOS_ORIGEN_ENCARGO, CAMPOS_ORIGEN_POLIZA } from "../lib/dominio/origenDatos.js";
 import { crearColaFotos, medidasFoto, nombreFoto, PIES_FOTO } from "../lib/dominio/fotosVisita.js";
 import { PASOS, ESTADOS_PASO, estadoPaso, filasRevision } from "../lib/dominio/pasosInforme.js";
-import { TAMANOS_LETRA, leerTamano, guardarTamano } from "../lib/dominio/tamanoLetra.js";
+import { rutaDe, leerRuta, creaPaso, tituloDe } from "../lib/dominio/rutas.js";
 import { huellaTabla, aplicarTablaIA, mensajeTrasTablaIA } from "../lib/dominio/tablaIA.js";
 import { seccionesHechas, estadoExpediente, siguientePaso, coincideBusqueda, masRecientePrimero, expedienteParaContinuar, tiempoMedioTerminados, saludo } from "../lib/dominio/panelInicio.js";
 import { estadosSeccion1, etiquetasSeccion1 } from "../lib/dominio/bloquesSeccion1.js";
@@ -328,15 +330,8 @@ const css = `
   /* El editor ocupa exactamente el alto de la pantalla: así el scroll ocurre
      dentro del panel de contenido y la barra lateral queda siempre fija.
      100dvh cubre el caso de móvil con barra de direcciones retráctil. */
-  .editor-shell{height:calc(100vh / var(--letra,1));height:calc(100dvh / var(--letra,1));overflow:hidden}
-  /* Tamaño de letra elegido por el perito: amplía la página entera. */
-  html{zoom:var(--letra,1)}
-  .pantalla{min-height:calc(100vh / var(--letra,1));background:${C.bg}}
-  .letra{display:inline-flex;gap:4px}
-  .dash-top .letra button,.editor-pie .letra button{min-width:44px;min-height:44px;padding:4px;justify-content:center;align-items:center;border-radius:9px;border:none;cursor:pointer;font-family:inherit;font-weight:700}
-  .editor-pie .letra button{background:${C.tag};color:${C.ink}}
-  .dash-top .letra button[aria-pressed=true]{background:#fff;color:${C.ink}}
-  .editor-pie .letra button[aria-pressed=true]{background:${C.ink};color:#fff}
+  .editor-shell{height:100vh;height:100dvh;overflow:hidden}
+  .pantalla{min-height:100vh;background:${C.bg}}
   .aviso-caja{display:flex;align-items:flex-start;gap:10px;margin-bottom:16px;padding:12px 16px;border-radius:9px;font-size:16px;line-height:1.5}
   .zona-pdf{border:2px dashed ${C.border};border-radius:12px;background:${C.white};padding:28px 20px;min-height:220px;text-align:center;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;overflow-wrap:anywhere}
@@ -389,11 +384,17 @@ const css = `
     .pasos .circulo{width:32px;height:32px;font-size:14px}
     .pasos li+li::before{top:15px;right:calc(50% + 18px);width:calc(100% - 36px)}
     .pasos li .nombre,.pasos li .estado{display:none}
+    .pasos li.actual .nombre{display:block;white-space:nowrap}
     .revision-fila{flex-wrap:wrap}
     .editor-content{padding:20px 16px 72px!important}
-    .nav-bottom,.nav-bottom-main,.upload-actions,.upload-actions-main{flex-direction:column-reverse;align-items:stretch!important;gap:10px!important}
-    .nav-bottom button,.upload-actions button{width:100%!important;min-height:48px}
-    .test-badge{padding:5px 10px!important;font-size:11px!important;left:8px!important;bottom:8px!important}
+    .upload-actions,.upload-actions-main{flex-direction:column-reverse;align-items:stretch!important;gap:10px!important}
+    .upload-actions button{width:100%!important;min-height:48px}
+    .nav-bottom{padding:10px 0;gap:8px}
+    .nav-bottom .btn-g{padding:8px 14px}
+    .nav-bottom-main{gap:8px;flex:1}
+    .nav-bottom-main .p{flex:1}
+    .nav-bottom .largo{display:none}
+    .test-badge{padding:5px 10px!important;font-size:11px!important;left:8px!important;bottom:80px!important}
     .grid2,.grid3{grid-template-columns:1fr!important}
     .dash-table-wrap{display:none!important}
     .dash-cards{display:flex!important}
@@ -411,6 +412,18 @@ const css = `
   .dash-top button{background:rgba(255,255,255,.12);border:none;border-radius:9px;color:#fff;min-height:44px;padding:8px 16px;
     font:600 15px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
   .dash-top button:hover{background:rgba(255,255,255,.22)}
+  .dash-top .marca-inicio{background:none;padding:0;min-height:44px;text-align:left}
+  .dash-top .marca-inicio:hover{background:none}
+  .dash-top nav{display:flex;gap:6px;margin-left:18px}
+  .dash-top nav button{background:none}
+  .dash-top nav button:hover{background:rgba(255,255,255,.14)}
+  .dash-top nav button[aria-current=page]{background:#fff;color:${C.ink}}
+  /* Menú de abajo, solo en móvil: siempre a mano del pulgar. */
+  .barra-movil{display:none}
+  /* Anterior y Siguiente se quedan a la vista al pie, por larga que sea la sección. */
+  .nav-bottom{position:sticky;bottom:0;z-index:20;background:${C.bg};padding:12px 0;margin-top:32px;margin-bottom:24px;border-top:1px solid ${C.border};
+    display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .nav-bottom-main{display:flex;gap:10px}
   .dash-mail{font-size:14px;color:rgba(255,255,255,.75);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .dash-main{max-width:1180px;width:100%;margin:0 auto;padding:28px 24px 80px}
   .dash-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
@@ -451,9 +464,12 @@ const css = `
     .solo-ancho{display:none!important}
     .dash-top{padding:10px 12px}
     .dash-top>button{padding:8px 12px}
-    .dash-top .letra button{min-width:40px}
-    .dash-mail{display:none}
-    .dash-main{padding:20px 16px 80px}
+    .dash-mail,.dash-top nav{display:none}
+    .dash-main{padding:20px 16px 110px}
+    .barra-movil{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:${C.white};border-top:1px solid ${C.border};padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+    .barra-movil button{flex:1 1 0;min-width:0;min-height:58px;background:none;border:none;border-radius:9px;cursor:pointer;color:${C.muted};
+      font:600 13.5px 'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+    .barra-movil button[aria-current=page]{color:${C.accent};background:${C.accentLight}}
     .dash-head .btn-g,.dash-sigue .btn-g{width:100%}
     .dash-sigue,.dash-tiempo{padding:18px}
   }
@@ -794,29 +810,21 @@ const VoiceBox = ({value,onChange,onImprove,improving,onApply,applied,placeholde
 };
 
 // ─── NAV BOTTOM ──────────────────────────────────────────────────────────────
-const NavBottom = ({onPrev,onNext,onSave,saving,saved,prevLabel,nextLabel}) => (
-  <div className="nav-bottom" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",
-    marginTop:32,marginBottom:24,paddingTop:20,borderTop:`1px solid ${C.border}`}}>
-    {onPrev?<button className="btn-g n" title={prevLabel} onClick={onPrev}><ChevronLeft size={20}/>Anterior</button>:<span/>}
-    <div className="nav-bottom-main" style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-      {onSave&&<button className="btn-g n" onClick={onSave} disabled={saving}>
-        {saving?<><Spin/>Guardando…</>:saved?<><Check size={18} style={{color:C.green}}/>Guardado</>:<><Save size={18}/>Guardar ahora</>}
-      </button>}
-      {onNext&&<button className="btn-g p" onClick={onNext}>{nextLabel||"Siguiente"}<ChevronRight size={20}/></button>}
-    </div>
-  </div>
-);
-
-// Tamaño de letra: tres opciones a la vista, sin menús.
-const aplicarTamano = t => document.documentElement.style.setProperty("--letra", t.zoom);
-const almacenLetra = () => { try { return window.localStorage; } catch { return undefined; } };
-const TamanoLetra = () => {
-  const [actual,setActual] = useState(()=>leerTamano(almacenLetra()).id);
-  const elegir = t => { guardarTamano(almacenLetra(),t.id); aplicarTamano(t); setActual(t.id); };
+// En móvil se acortan los textos para que quepa todo en una fila.
+const NavBottom = ({onPrev,onNext,onSave,saving,saved,prevLabel,nextLabel}) => {
+  const siguiente = nextLabel||"Siguiente", corto = siguiente.startsWith("Siguiente:");
   return (
-    <div className="letra" role="group" aria-label="Tamaño de letra">
-      {TAMANOS_LETRA.map((t,i)=><button key={t.id} type="button" title={t.nombre} aria-label={t.nombre} aria-pressed={actual===t.id}
-        onClick={()=>elegir(t)} style={{fontSize:15+i*4}}>A</button>)}
+    <div className="nav-bottom">
+      {onPrev?<button className="btn-g n" title={prevLabel} onClick={onPrev}><ChevronLeft size={20}/>Anterior</button>:<span/>}
+      <div className="nav-bottom-main">
+        {onSave&&<button className="btn-g n" onClick={onSave} disabled={saving} aria-label={saving?"Guardando…":saved?"Guardado":"Guardar ahora"}>
+          {saving?<Spin/>:saved?<Check size={18} style={{color:C.green}}/>:<Save size={18}/>}
+          <span className="largo">{saving?"Guardando…":saved?"Guardado":"Guardar ahora"}</span>
+        </button>}
+        {onNext&&<button className="btn-g p" onClick={onNext}>
+          <span>{corto?<>Siguiente<span className="largo">{siguiente.slice(9)}</span></>:siguiente}</span><ChevronRight size={20}/>
+        </button>}
+      </div>
     </div>
   );
 };
@@ -960,14 +968,112 @@ const ESTADO_LABEL = {"En curso":"En curso","Pendiente revisión":"Por revisar",
 const ESTADO_ICONO = {"En curso":FileText,"Pendiente revisión":Eye,"Finalizado":Check,"Sin guardar":AlertTriangle};
 const NOMBRE_SECCION = Object.fromEntries(SECCIONES.map(s=>[s.id,s.label]));
 
-const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,onAdmin}) => {
+// ─── GUÍA DE PRIMER USO ───────────────────────────────────────────────────────
+// Ventana con los cuatro pasos. Se abre sola la primera vez y desde «Ayuda».
+const GuiaInicio = ({onCerrar}) => (
+  <div role="dialog" aria-modal="true" aria-label="Cómo funciona PERIT.IA" style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    <div style={{background:C.white,borderRadius:16,maxWidth:560,width:"100%",maxHeight:"90vh",overflowY:"auto",padding:"26px 24px"}}>
+      <h2 style={{fontSize:26,fontWeight:600,marginBottom:6}}>Cómo funciona PERIT.IA</h2>
+      <p style={{fontSize:17,color:C.muted,marginBottom:16}}>Cuatro pasos y el informe está listo.</p>
+      {PASOS_GUIA.map(p=><div key={p.titulo} style={{padding:"12px 0",borderTop:`1px solid ${C.border}`}}>
+        <div style={{fontSize:18,fontWeight:700}}>{p.titulo}</div>
+        <div style={{fontSize:16.5,color:C.ink,marginTop:3}}>{p.texto}</div>
+      </div>)}
+      <div style={{textAlign:"right",marginTop:18}}><button className="btn-g p" onClick={onCerrar}>Entendido</button></div>
+    </div>
+  </div>
+);
+
+// ─── CABECERA Y MENÚ ─────────────────────────────────────────────────────────
+// La misma en todas las pantallas menos el editor (que lleva sus pasos) y Admin.
+//   nav: { inicio, nuevo, perfil, admin (o null), salir }
+const Cabecera = ({actual,nav,user}) => {
+  const [guia,setGuia] = useState(()=>actual==="dashboard"&&typeof window!=="undefined"&&guiaPendiente(window.localStorage,user?.id));
+  const cerrarGuia = () => { marcarGuiaVista(window.localStorage,user?.id); setGuia(false); };
+  const enlace = (vista,texto,Icono,ir,tam) => <button onClick={ir} aria-current={actual===vista?"page":undefined}><Icono size={tam}/>{texto}</button>;
+  return <>
+    <header className="dash-top">
+      <button className="marca-inicio" onClick={nav.inicio} aria-label="PERIT.IA, ir a Inicio"><Logo/></button>
+      <nav aria-label="Menú principal">
+        {enlace("dashboard","Inicio",Home,nav.inicio,17)}
+        {enlace("perfil","Mi perfil",User,nav.perfil,17)}
+        {enlace("ayuda","Ayuda",HelpCircle,()=>setGuia(true),17)}
+      </nav>
+      <div style={{flex:1}}/>
+      <span className="dash-mail">{user?.email}</span>
+      {nav.admin&&<button onClick={nav.admin}><Shield size={16}/>Admin</button>}
+      <button onClick={nav.salir}>Salir</button>
+    </header>
+    <nav className="barra-movil" aria-label="Menú principal">
+      {enlace("dashboard","Inicio",Home,nav.inicio,22)}
+      {enlace("upload","Nuevo",Plus,nav.nuevo,22)}
+      {enlace("perfil","Mi perfil",User,nav.perfil,22)}
+      {enlace("ayuda","Ayuda",HelpCircle,()=>setGuia(true),22)}
+    </nav>
+    {guia&&<GuiaInicio onCerrar={cerrarGuia}/>}
+  </>;
+};
+
+// ─── MI PERFIL ────────────────────────────────────────────────────────────────
+// Nombre, teléfono y DNI del perito: salen en la firma de cada informe. Son las
+// mismas columnas de `perfiles` que ya se usan al exportar.
+const PerfilPerito = ({perfil,userId,email,onGuardar,nav,onBloqueo}) => {
+  const ini = peritoDesdePerfil(perfil);
+  const [nombre,setNombre]     = useState(ini.nombre);
+  const [telefono,setTelefono] = useState(ini.telefono);
+  const [dni,setDni]           = useState(ini.dni);
+  const [estado,setEstado]     = useState("idle"); // idle | guardando | ok | error
+  const avisos = avisosPerfil({nombre,telefono,dni});
+  const [intentado,setIntentado] = useState(false);
+  const sinGuardar = estado!=="ok"&&(nombre!==ini.nombre||telefono!==ini.telefono||dni!==ini.dni);
+  useEffect(()=>{ onBloqueo(sinGuardar?"Hay cambios sin guardar en tu perfil. ¿Salir sin guardarlos?":null); return ()=>onBloqueo(null); },[sinGuardar]);
+  const guardar = async () => {
+    setIntentado(true);
+    if(avisos.nombre||avisos.telefono||avisos.dni) return;
+    setEstado("guardando");
+    setEstado(await onGuardar({nombre,telefono,dni})?"ok":"error");
+  };
+  const campo = (k,etq,val,set,ph) => <div style={{marginBottom:14}}>
+    <Lbl c={etq}/>
+    <input aria-label={etq} value={val} onChange={e=>{set(e.target.value);setEstado("idle");}} placeholder={ph} style={inpStyle(false)}/>
+    {intentado&&avisos[k]&&<div style={{color:C.red,fontSize:15,marginTop:4}}>{avisos[k]}</div>}
+  </div>;
+  return (
+    <div className="pantalla">
+      <Cabecera actual="perfil" nav={nav} user={{id:userId,email}}/>
+      <main className="dash-main" style={{maxWidth:640}}>
+        <h1 style={{fontSize:30,fontWeight:600,marginBottom:4}}>Mi perfil</h1>
+        <p style={{color:C.muted,fontSize:17,marginBottom:16}}>Estos datos salen en la firma de tus informes. Los rellenas una vez.</p>
+        <Card>
+          {campo("nombre","Nombre completo",nombre,setNombre,"Nombre y apellidos")}
+          {campo("telefono","Teléfono",telefono,setTelefono,"Ej: 93 118 51 38")}
+          {campo("dni","DNI o NIF",dni,setDni,"Ej: 12345678Z")}
+          <div style={{fontSize:15,color:C.muted,marginBottom:14}}>Correo de acceso: {email||"—"}</div>
+          <button className="btn-g p" onClick={guardar} disabled={estado==="guardando"}>{estado==="guardando"?"Guardando…":"Guardar"}</button>
+          {estado==="ok"&&<div role="status" style={{color:C.green,fontSize:16,marginTop:10}}>Guardado. Saldrá en tus próximos informes.</div>}
+          {estado==="error"&&<div role="alert" style={{color:C.red,fontSize:16,marginTop:10}}>No se ha podido guardar. Inténtalo de nuevo.</div>}
+        </Card>
+      </main>
+    </div>
+  );
+};
+
+const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,loading,nav,memoria}) => {
   const [,refrescarFotos] = useState(0);
   useEffect(()=>colaFotos.escuchar(()=>refrescarFotos(n=>n+1)),[]);
-  const [dashView,setDashView] = useState("tarjetas");
-  const [busqueda,setBusqueda] = useState("");
-  const [filters,setFilters] = useState(DASH_FILTERS_EMPTY);
-  const [sortCol,setSortCol] = useState(null);
-  const [sortDir,setSortDir] = useState("asc");
+  const [dashView,setDashView] = useState(memoria.dashView||"tarjetas");
+  const [busqueda,setBusqueda] = useState(memoria.busqueda||"");
+  const [filters,setFilters] = useState(memoria.filters||DASH_FILTERS_EMPTY);
+  const [sortCol,setSortCol] = useState(memoria.sortCol||null);
+  const [sortDir,setSortDir] = useState(memoria.sortDir||"asc");
+  // Al volver de un informe, la lista sigue como se dejó: búsqueda, filtros y altura.
+  Object.assign(memoria,{dashView,busqueda,filters,sortCol,sortDir});
+  useLayoutEffect(()=>{
+    window.scrollTo(0,memoria.altura||0);
+    const h = () => { memoria.altura = window.scrollY; };
+    window.addEventListener("scroll",h,{passive:true});
+    return ()=>window.removeEventListener("scroll",h);
+  },[]);
   const [mobileFiltersOpen,setMobileFiltersOpen] = useState(false);
   const setF = (k,v) => setFilters(p=>({...p,[k]:v}));
   const toggleSort = col => { if(sortCol===col) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortCol(col); setSortDir("asc"); } };
@@ -1029,14 +1135,7 @@ const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,
 
   return (
     <div className="pantalla">
-      <header className="dash-top">
-        <Logo/>
-        <div style={{flex:1}}/>
-        <TamanoLetra/>
-        <span className="dash-mail">{user?.email}</span>
-        {onAdmin&&<button onClick={onAdmin}><Shield size={16}/>Admin</button>}
-        <button onClick={onSignOut}>Salir</button>
-      </header>
+      <Cabecera actual="dashboard" nav={nav} user={user}/>
 
       <main className="dash-main">
           {aviso&&<AvisoCaja tipo="error" onCerrar={onCerrarAviso}>{aviso}</AvisoCaja>}
@@ -1319,14 +1418,6 @@ const DropZone = ({titulo,sublabel,icon:Icon,file,onFile,isLoading}) => {
 };
 
 // Cabecera de las pantallas de nuevo encargo.
-const CabeceraEncargo = ({onInicio}) => (
-  <header className="dash-top">
-    <button onClick={onInicio}><Home size={18}/>Inicio</button>
-    <div style={{flex:1}}/>
-    <span style={{fontSize:16,fontWeight:600}}>Nuevo encargo</span>
-  </header>
-);
-
 // Límite de tamaño para un PDF enviado a la IA (encargo, póliza, facturas).
 // El proxy /api/claude acepta cuerpos de hasta 20 MB; convertir a base64
 // infla el tamaño ~33%, así que 14 MB de PDF deja margen suficiente para no
@@ -1334,12 +1425,15 @@ const CabeceraEncargo = ({onInicio}) => (
 const PDF_IA_MAX_SIZE = 14*1024*1024; // 14 MB
 
 // ─── UPLOAD ENCARGO ───────────────────────────────────────────────────────────
-const UploadEncargo = ({onDone,onCancel,onTokens}) => {
+const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
   const [step,setStep]     = useState("upload");
   const [data,setData]     = useState({});
   const [encFile,setEncFile] = useState(null);
   const [polFile,setPolFile] = useState(null);
   const [polLoading,setPolLoading] = useState(false);
+  // Antes de salir con algo a medias se pregunta, se salga por donde se salga.
+  const aMedias = !!(encFile||polFile||data.trazaIA||Object.values(data).some(Boolean));
+  useEffect(()=>{ onBloqueo(aMedias?"¿Salir sin crear el informe? Se perderá lo que has añadido.":null); return ()=>onBloqueo(null); },[aMedias]);
   const [msg,setMsg]       = useState("");
   // Avisos en pantalla en vez de alert() del navegador: mismo patrón que
   // genMsg en Sec3 (caja con icono, color según tipo, botón de cerrar).
@@ -1523,7 +1617,7 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
 
   if(step==="upload") return (
     <div className="pantalla">
-      <CabeceraEncargo onInicio={onCancel}/>
+      <Cabecera actual="upload" nav={nav} user={user}/>
       <main className="dash-main" style={{maxWidth:940}}>
         <h1 style={{fontSize:30,fontWeight:600,lineHeight:1.2}}>Empecemos: sube los documentos</h1>
         <p style={{color:C.muted,fontSize:17,margin:"6px 0 22px",lineHeight:1.5}}>Arrastra los PDF o pulsa el botón. La IA lee los datos y tú los confirmas.</p>
@@ -1568,7 +1662,7 @@ const UploadEncargo = ({onDone,onCancel,onTokens}) => {
   const porComprobar = CAMPOS_ORIGEN_ENCARGO.filter(f=>origenDato(data,f)?.estado==="comprobar");
   return (
     <div className="pantalla">
-      <CabeceraEncargo onInicio={()=>{ if(!data.trazaIA||confirm("¿Salir sin crear el informe? Se perderán los datos leídos.")) onCancel(); }}/>
+      <Cabecera actual="upload" nav={nav} user={user}/>
       <main className="dash-main" style={{maxWidth:860}}>
         <h1 style={{fontSize:30,fontWeight:600,lineHeight:1.2}}>{data.trazaIA?"Esto es lo que he encontrado. ¿Está bien?":"Datos del encargo"}</h1>
         <p style={{color:C.muted,fontSize:17,margin:"6px 0 18px",lineHeight:1.5}}>{data.trazaIA?"Los campos en azul los ha rellenado la IA. Cambia lo que no sea correcto.":"Rellena lo que sepas. Podrás completarlo después."}</p>
@@ -4319,6 +4413,7 @@ const PantallaExportar = ({cData, perfil, token, filas, bloqueantes, onGoTo, onI
 
   return (
     <div className="fade" style={{maxWidth:860,margin:"0 auto"}}>
+      <button className="btn-g n" style={{marginBottom:18}} onClick={()=>onGoTo("informe")}><ChevronLeft size={20}/>Volver al informe</button>
       <h2 style={{fontSize:30,fontWeight:600,lineHeight:1.2}}>Último paso: revisa y descarga</h2>
       <p style={{color:C.muted,fontSize:17,margin:"6px 0 20px"}}>{quedan===0?"Está todo completo.":"Antes de entregar, mira lo que queda por revisar."}</p>
       {bloqueado&&<AvisoCaja tipo="error"><b>{bloqueantes.length===1?"Hay 1 error que impide exportar":`Hay ${bloqueantes.length} errores que impiden exportar`}:</b> el informe diría algo que no es cierto. Corrígelo y vuelve aquí.</AvisoCaja>}
@@ -4505,11 +4600,12 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
   );
 };
 
-const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,perfil,perfilListo,onFlushSave,saveState,onExported,seccionInicial}) => {
-  const [sec,setSecInterna]  = useState(seccionInicial||"encargo");
-  const setSec = id => { setSecInterna(id); setExportOpen(false); };
+const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef}) => {
+  // El paso lo lleva App, que es quien sabe volver con «Atrás».
+  const exportOpen = paso==="exportar";
+  const sec = exportOpen?"informe":paso;
+  const setSec = onPaso;
   const [saving,setSaving]   = useState(false);
-  const [exportOpen,setExportOpen]   = useState(false);
   const [ayudaAbierta,setAyudaAbierta] = useState(()=>{ try{ return window.localStorage.getItem("peritia_ayuda")!=="cerrada"; }catch{ return true; } });
   const cambiarAyuda = abierta => { setAyudaAbierta(abierta); try{ window.localStorage.setItem("peritia_ayuda",abierta?"abierta":"cerrada"); }catch{ /* no se recuerda */ } };
   // Piloto: tiempo activo del perito en este informe (editor abierto, pestaña a la
@@ -4532,7 +4628,8 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
     const nuevo = s>0?conMedicion(u,m=>sumarActivo(m,s)):u;
     cDataRef.current = nuevo; onUpdateCaso(nuevo);
   };
-  const onBack = () => { const s=cronoRef.current.retirar(); if(s>0) onUpdateCaso(conMedicion(cDataRef.current,m=>sumarActivo(m,s))); onBackCaso(); };
+  // Se salga con Inicio o con «Atrás», App lo llama antes de cerrar.
+  alCerrarRef.current = () => { const s=cronoRef.current.retirar(); if(s>0) onUpdateCaso(conMedicion(cDataRef.current,m=>sumarActivo(m,s))); };
   const tokens = cData.tokenStats||{i:0,o:0};
   const costEur = ((tokens.i||0)/1e6*3+(tokens.o||0)/1e6*15)*1.08;
   // Llega cuando la IA responde, que puede ser con el perito ya en otra cosa.
@@ -4691,7 +4788,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
           <button className="solo-movil" onClick={()=>setSec("anexos")} style={{border:"none",borderRadius:7,padding:"6px 12px",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit",alignItems:"center",gap:6,background:"rgba(255,255,255,.14)",color:"#fff"}}>
             <Camera size={15}/>Fotos
           </button>
-          <button onClick={()=>setExportOpen(true)}
+          <button onClick={()=>onPaso("exportar")}
             style={{background:C.accent,border:"none",borderRadius:9,padding:"8px 16px",minHeight:44,cursor:"pointer",color:"#fff",fontSize:16,fontWeight:700,fontFamily:"inherit",display:"flex",alignItems:"center",gap:7}}>
             <FileText size={18}/>Exportar
             {porRevisar>0&&<span title={`${porRevisar} por revisar`} aria-label={`${porRevisar} por revisar`} style={{background:"#fff",color:C.accent,borderRadius:20,padding:"1px 9px",fontSize:14}}>{porRevisar}</span>}
@@ -4743,10 +4840,9 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
                   <ul>{pasoActual.ayuda.map(t=><li key={t}>{t}</li>)}</ul>
                 </details>}
                 {renderSec()}
-                {sec==="informe"&&<NavBottom onPrev={goPrev} prevLabel="Fotos y anexos" onNext={()=>setExportOpen(true)} nextLabel="Revisar y descargar"/>}
+                {sec==="informe"&&<NavBottom onPrev={goPrev} prevLabel="Fotos y anexos" onNext={()=>onPaso("exportar")} nextLabel="Revisar y descargar"/>}
               </>}
-          <div className="editor-pie" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",fontSize:14,color:C.muted}}>
-            <TamanoLetra/>
+          <div className="editor-pie" style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:12,flexWrap:"wrap",fontSize:14,color:C.muted}}>
             <span>Uso de la IA en este informe: {((tokens.i||0)+(tokens.o||0)).toLocaleString("es-ES")} tokens · {costEur.toFixed(4)} €</span>
           </div>
         </div>
@@ -4764,7 +4860,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
 // No se renderiza nada en producción.
 const TestBadge = () => ES_TEST ? (
   <div className="test-badge" style={{
-    position:"fixed", left:12, bottom:12, zIndex:10000,
+    position:"fixed", left:12, bottom:92, zIndex:10000,
     display:"flex", alignItems:"center", gap:8,
     padding:"8px 14px", borderRadius:999,
     background:C.orangeBg, border:`1.5px solid ${C.orange}`,
@@ -4800,9 +4896,8 @@ export default function App(){
   const [view,setView]   = useState("dashboard");
   const [cases,setCases] = useState([]);
   const [active,setActive] = useState(null);
-  const [seccionInicial,setSeccionInicial] = useState("encargo");
+  const [paso,setPaso] = useState("encargo"); // paso del editor, o "exportar"
   const [sbLoading,setSbLoading]   = useState(false);
-  useEffect(()=>{ aplicarTamano(leerTamano(almacenLetra())); },[]);
   const [saveState,setSaveState]   = useState("idle"); // idle | saving | saved | error
   const activeRef = useRef(active); activeRef.current = active;
   // Cambios sin guardar de cada expediente (autoguardado a los 5 s). Ver lib/dominio/colaGuardado.js.
@@ -4810,6 +4905,13 @@ export default function App(){
   const colaRef = useRef(null);
   if(!colaRef.current) colaRef.current = crearColaGuardado({guardar:u=>guardarRef.current(u)});
   const [avisoInicio,setAvisoInicio] = useState("");
+  // Navegación (ver más abajo)
+  const [situado,setSituado] = useState(false); // ya se sabe en qué pantalla se empieza
+  const lugarRef = useRef({vista:"dashboard"}), lugarPrevioRef = useRef(null);
+  const irARef = useRef(null), atrasRef = useRef(null), alCerrarRef = useRef(null);
+  const bloqueoRef = useRef(null); // pregunta que hay que hacer antes de salir de la pantalla
+  const ponerBloqueo = texto => { bloqueoRef.current = texto; };
+  const memoriaInicioRef = useRef({}); // búsqueda, filtros y altura de la lista de Inicio
 
   // Aviso del navegador si se cierra la pestaña con cambios sin guardar
   // (espera del autoguardado o guardado fallido).
@@ -4822,9 +4924,14 @@ export default function App(){
   // Cargar informes del usuario desde Supabase
   const loadCases = async (tk) => {
     setSbLoading(true);
-    const rows = await sbDb('informes?select=*&order=created_at.desc', 'GET', null, tk);
-    if(rows) setCases(rows.map(r=>({id:r.id,_sbId:r.id,encargo:r.encargo||{},s1:r.s1||{},s2:r.s2||{},s3:r.s3||{},s4:r.s4||{},anexos:r.anexos||{},tokenStats:{i:0,o:0},estado:r.estado,updatedAt:r.updated_at||null})));
+    const rows = await sbDb('informes?select=*&order=created_at.desc', 'GET', null, tk).catch(()=>null);
+    const lista = (rows||[]).map(r=>({id:r.id,_sbId:r.id,encargo:r.encargo||{},s1:r.s1||{},s2:r.s2||{},s3:r.s3||{},s4:r.s4||{},anexos:r.anexos||{},tokenStats:{i:0,o:0},estado:r.estado,updatedAt:r.updated_at||null}));
+    if(rows) setCases(lista);
     setSbLoading(false);
+    // Al recargar se vuelve a donde se estaba, salvo que ya se haya ido a otra pantalla.
+    const destino = leerRuta(window.location.hash);
+    if(lugarRef.current.vista==="dashboard"&&destino.vista!=="dashboard") irARef.current(destino, lista);
+    setSituado(true);
   };
 
   // ── Sesión: renovación automática y cuenta (admin / bloqueada) ──────────────
@@ -4892,12 +4999,13 @@ export default function App(){
   // Salir con fotos sin subir o cambios sin guardar los perdería: se guarda y,
   // si no se puede, se pregunta antes.
   const salir = async () => {
+    if(!puedeSalir()) return;
     if(colaFotos.total()>0 && !confirm("Hay fotos que aún no están en el informe. Si sales, se perderán. ¿Salir igualmente?")) return;
     if(!await colaRef.current.todo() && !confirm("Hay cambios que no se han podido guardar. Si sales, se perderán. ¿Salir igualmente?")) return;
     colaRef.current.vaciar(); colaFotos.vaciar(); pdfsAbiertos.clear();
     handleSignOut();
   };
-  const handleSignOut = () => { borrarSesionGuardada(almacenSesion(), SB_URL); setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); };
+  const handleSignOut = () => { borrarSesionGuardada(almacenSesion(), SB_URL); setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); setSituado(false); lugarPrevioRef.current=null; memoriaInicioRef.current={}; window.history.replaceState(null,'','#/'); };
 
   // C-3. Guardado en Supabase: crea el expediente si todavía no existe en la
   // base de datos y, si ya existe, lo actualiza. La regla vive en
@@ -4930,14 +5038,14 @@ export default function App(){
     // curso se identifican por él) y gana `_sbId` cuando existe en la base de
     // datos. Hasta entonces el editor muestra que NO está guardado.
     const localCase = {id:'local_'+Date.now(),encargo:enc,s1:{},s2:{},s3:{},s4:{},anexos:{},tokenStats:{i:0,o:0},estado:'borrador'};
-    setSeccionInicial("encargo"); setActive(localCase); activeRef.current = localCase; setView("editor");
+    setPaso("encargo"); setActive(localCase); activeRef.current = localCase; setView("editor");
     setCases(p=>[localCase,...p]);
     colaRef.current.anotar(localCase);
     await colaRef.current.ya(localCase.id);
   };
 
   // `seccion`: pantalla por la que se entra (Inicio lleva a la que toca).
-  const openCase  = (c,seccion) => { setAvisoInicio(""); setSaveState(colaRef.current.haFallado(c.id)?"error":"idle"); setSeccionInicial(seccion||"encargo"); setActive(c); setView("editor"); };
+  const openCase  = (c,seccion) => { setAvisoInicio(""); setSaveState(colaRef.current.haFallado(c.id)?"error":"idle"); setPaso(seccion||"encargo"); setActive(c); setView("editor"); };
 
   // Guarda en Supabase y confirma el resultado. Devuelve true si se guardó de
   // verdad. Si el expediente aún no existe en la base de datos, lo crea (o
@@ -4972,8 +5080,52 @@ export default function App(){
     colaRef.current.anotar(active);
     return colaRef.current.ya(active.id);
   };
-  // Al volver a Inicio no se espera al autoguardado.
-  const volverAInicio = () => { if(active) colaRef.current.ya(active.id); setView("dashboard"); };
+
+  // ── Navegación ──────────────────────────────────────────────────────────────
+  // Cada pantalla y cada paso tienen su dirección (lib/dominio/rutas.js): así
+  // «Atrás» vuelve a la pantalla anterior y al recargar se sigue donde se estaba.
+  const cerrarEditor = () => {
+    if(view!=="editor"||!active) return;
+    alCerrarRef.current?.();
+    colaRef.current.ya(active.id); // no se espera al autoguardado
+  };
+  const irA = (destino, lista=cases) => {
+    const caso = destino.vista==="editor"&&lista.find(c=>c._sbId===destino.caso||c.id===destino.caso);
+    if(caso&&view==="editor"&&active?.id===caso.id){ setPaso(destino.paso); return; }
+    cerrarEditor();
+    if(caso){ openCase(caso,destino.paso); return; }
+    // Un informe borrado o de otra cuenta, o Admin sin permiso: a Inicio.
+    const vista = destino.vista==="editor"||(destino.vista==="admin"&&!isAdmin)?"dashboard":destino.vista;
+    if(vista!==destino.vista) window.history.replaceState(null,"",rutaDe({vista}));
+    setView(vista);
+  };
+  irARef.current = irA;
+  const puedeSalir = () => !bloqueoRef.current||confirm(bloqueoRef.current);
+  const ir = vista => { if(view!==vista&&puedeSalir()) irA({vista}); };
+  const nav = {inicio:()=>ir("dashboard"),nuevo:()=>ir("upload"),perfil:()=>ir("perfil"),admin:isAdmin?()=>ir("admin"):null,salir};
+  const lugar = {vista:view,...(view==="editor"&&active?{local:active.id,caso:active._sbId||active.id,paso}:{})};
+  lugarRef.current = lugar;
+  const direccion = rutaDe(lugar);
+  useEffect(()=>{
+    if(!user||!situado) return;
+    const previo = lugarPrevioRef.current;
+    lugarPrevioRef.current = lugar;
+    document.title = tituloDe(lugar);
+    if(window.location.hash!==direccion) window.history[creaPaso(previo,lugar)?"pushState":"replaceState"](null,"",direccion);
+    if(view!=="dashboard"&&view!==previo?.vista) window.scrollTo(0,0);
+  },[user,situado,direccion]);
+  atrasRef.current = () => {
+    if(!user||!situado) return;
+    if(!puedeSalir()){ window.history.pushState(null,"",direccion); return; }
+    irA(leerRuta(window.location.hash));
+  };
+  useEffect(()=>{
+    window.history.scrollRestoration = "manual";
+    Router.beforePopState(()=>false); // Next no interviene: toda la app es una sola página suya
+    const h = () => atrasRef.current();
+    window.addEventListener("popstate",h);
+    return ()=>window.removeEventListener("popstate",h);
+  },[]);
 
   // Marca el expediente como exportado (PDF o Word, cualquiera de las dos)
   // reutilizando el mismo mecanismo de guardado que el autosave (la cola
@@ -4985,6 +5137,15 @@ export default function App(){
   // exportación. Se guardan en el expediente (quién firmó) en la MISMA
   // actualización que el estado, para que una no pise a la otra, y en su
   // perfil si han cambiado.
+  // «Mi perfil»: guarda nombre, teléfono y DNI y dice si salió bien.
+  const guardarPerfil = async datos => {
+    if(!user?.id||!tokenRef.current) return false;
+    const d = peritoDesdePerfil(datos);
+    const r = await sbDb(`perfiles?id=eq.${user.id}`,'PATCH',d,tokenRef.current);
+    if(!Array.isArray(r)||r.length===0) return false;
+    setPerfil(p=>({...p,...d}));
+    return true;
+  };
   const markExported = async (datosPerito, formato, segundosActivos=0) => {
     if(!active) return;
     // Piloto: se anota la exportación y el tiempo activo pendiente en la misma actualización.
@@ -5019,11 +5180,13 @@ export default function App(){
   if(SIN_BD) return <><SinBDScreen/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!user && restaurando) return <><div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:14}}>Recuperando tu sesión…</div><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!user) return <><LoginScreen onAuth={handleAuth}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="upload") return <><UploadEncargo onDone={handleDone} onCancel={()=>setView("dashboard")} onTokens={()=>{}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={()=>setView("dashboard")} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <><ReportEditor seccionInicial={seccionInicial} cData={active} onUpdate={updateCase} onBack={volverAInicio} user={user} token={token} perfil={perfil} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(!situado && view==="dashboard" && leerRuta(window.location.hash).vista!=="dashboard") return <><div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:16}}>Abriendo donde lo dejaste…</div><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="perfil") return <><PerfilPerito perfil={perfil} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="upload") return <><UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="editor"&&active) return <><ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
-    <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={salir} loading={sbLoading} perfil={perfil} onAdmin={isAdmin?()=>setView("admin"):null}/>
+    <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={nav.nuevo} onOpen={openCase} onDelete={deleteCase} user={user} loading={sbLoading} perfil={perfil} nav={nav} memoria={memoriaInicioRef.current}/>
     <TestBadge/>
     <link rel="stylesheet" href={FONT}/>
     <style>{css}</style>

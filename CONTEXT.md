@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 36, continuación, **la consulta al Catastro sale del navegador del perito**, porque el Catastro rechaza a nuestro servidor. Sin cambios en cálculo, baremo, coberturas ni Supabase. 820 tests. Rama `claude/project-thread-rfd9za`)
+**Última actualización:** 22 diciembre 2026 (sesión 38, **navegación completa y tamaño de letra único**, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase. 830 tests. Rama `claude/project-thread-rfd9za`, que incluye la PR #38; PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 37, **«Mi perfil» y guía de primer uso**: pantalla para editar nombre, teléfono y DNI del perito y ventana de cuatro pasos que se abre la primera vez. Sin cambios en cálculo, baremo, coberturas ni Supabase (usa las columnas ya existentes de `perfiles`). 827 tests. Rama `claude/project-thread-ykckz0`)
 
 **Anterior:** 22 diciembre 2026 (sesión 36, **corregidos cinco fallos encontrados al probar toda la app**, tres de ellos con pérdida de datos. Sin cambios en cálculo, baremo, coberturas ni Supabase. 814 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
@@ -51,6 +53,15 @@
 
 ## Estado actual
 
+### Sesión 38 — navegación y letra estándar
+- ✅ «Atrás» y «Adelante» del navegador o del móvil cambian de pantalla y de paso, en vez de sacar de la app. Cada pantalla tiene su dirección (`lib/dominio/rutas.js`); solo lleva el identificador interno del expediente.
+- ✅ Al recargar se sigue en el mismo informe y paso.
+- ✅ Mismo menú en Inicio, Nuevo encargo y Mi perfil (`Cabecera`): arriba en ordenador, abajo en móvil.
+- ✅ «Anterior» y «Siguiente» siempre a la vista al pie de cada paso; «Volver al informe» en Exportar.
+- ✅ Antes de salir con un encargo o un perfil a medias se pregunta, se salga por donde se salga.
+- ✅ Inicio recuerda búsqueda, filtros y altura de la lista al volver de un informe.
+- ✅ Retirado el selector de tamaño de letra (decisión de Pol): queda el tamaño normal.
+
 ### Sesión 36 — cinco fallos encontrados al probar toda la app
 - ✅ Lo que se escribe mientras la IA responde ya no se borra, ni reaparece el expediente anterior.
 - ✅ Cada expediente tiene su propia espera de guardado (`lib/dominio/colaGuardado.js`). Al volver a Inicio y al salir se guarda ya; si no se puede, se pregunta antes de salir.
@@ -65,7 +76,7 @@
 - **Nuevo encargo:** dos zonas grandes para encargo y póliza, avance real de la lectura (encargo, póliza, datos) y pantalla «Esto es lo que he encontrado. ¿Está bien?», con los campos leídos por la IA en azul y un aviso de lo que falta o conviene comprobar. También se puede «Rellenar sin documentos».
 - **Redactar:** 7 pasos con círculos y estado en palabras; sustituyen al menú lateral y a la franja de accesos. Ayuda «¿Qué tengo que hacer aquí?» en cada paso (se puede plegar y se recuerda). Botones grandes «Anterior», «Guardar ahora» y «Siguiente: …».
 - **Exportar:** pantalla propia en lugar del panel de pendientes y la ventana de exportar. Mantiene P-29: los dos errores que impiden exportar desactivan las descargas; lo demás avisa.
-- **Tamaño de letra:** tres tamaños, en Inicio y al pie del editor; se recuerda en ese navegador.
+- **Tamaño de letra:** tres tamaños, en Inicio y al pie del editor (retirado en la sesión 38).
 - **No se ha hecho de la maqueta:** marcar cada partida como «Correcta/Revisar» según si la depreciación es «alta». Exigiría fijar un criterio profesional que no existe.
 - **Comprobado** con datos e IA simulados entre 320 y 1920 px, con los tres tamaños de letra repartidos entre los anchos. Falta un teléfono real, la IA real y guardar el PDF desde el diálogo de imprimir.
 
@@ -506,6 +517,8 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 ## Lo que está completado y funcionando
 
+- ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37). Pendiente: logo y firma escaneada (necesitan almacenamiento en Supabase: permiso de Pol) y botón de comentarios (falta decidir dónde llegan).
+
 ### Core
 - [x] **Panel de administración — Fase 1 (sesión 22):** Inicio, Ingresos (cobros manuales), Costes y margen, Peritos (plan, cuota, notas, bloqueo), Informes (metadatos) y Ajustes. Migración aplicada en Supabase; pendiente de validar en producción tras fusionar.
 - [x] **Proxy de IA protegido (sesión 22):** solo usuarios con sesión y no bloqueados; coste de cada llamada registrado en `uso_ia`.
@@ -592,6 +605,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| «Atrás» sacaba de la app y recargar volvía a Inicio (sesión 38) | Las pantallas no tenían dirección propia | Dirección por pantalla y paso |
 | Lo escrito mientras la IA respondía se borraba, o se abría otra vez el expediente anterior (sesión 36) | El contador de tokens guardaba una copia antigua del expediente | Todo parte de la versión más reciente y, si se ha cambiado de expediente, se descarta |
 | Se perdían los cambios de los últimos 5 segundos al editar otro expediente o salir (sesión 36) | Un solo temporizador para toda la app | Una espera por expediente y guardado inmediato al volver a Inicio o salir |
 | Al llegar el mapa del Catastro o del tiempo se borraban los datos recién rellenados (sesión 36) | La captura se añadía sobre una copia antigua | Se añade sobre la versión más reciente |
@@ -715,6 +729,7 @@ Datos hardcodeados:
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
 - [ ] **Catastro:** datos y mapa comprobados por Pol con el servicio real desde una página de prueba; falta probar el botón de la app con una dirección pública, con y sin referencia.
+- [ ] **Prueba manual de la navegación** en un móvil real: gesto de atrás y menú de abajo.
 - [ ] **Prueba manual de la sesión 35** en la versión de pruebas: recorrido completo con un encargo ficticio e IA real, los tres tamaños de letra, y descargar PDF y Word desde un teléfono.
 - [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
 - [ ] **Revisar expedientes de prueba creados antes de la sesión 34:** si un capital se guardó ya como 25 en vez de 25.000, no se corrige solo; hay que reescribirlo en Datos del Encargo.
