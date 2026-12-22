@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
   LayoutDashboard, Wallet, Scale, LineChart, Users, FileText, Tags, Settings,
   ArrowLeft, Plus, X, Lock, Info, Ban, Unlock, Save, Trash2, Check, RefreshCw,
-  Search, CreditCard, AlertTriangle, Loader2,
+  Search, CreditCard, AlertTriangle, Loader2, MessageSquare,
 } from "lucide-react";
 
 // Tipo de cambio aproximado para mostrar en euros el coste de IA, que
@@ -334,14 +334,15 @@ export default function AdminPanel({token, user, onExit, theme, sb}){
     setLoading(true); setErr("");
     try {
       const inicioMes = new Date(); inicioMes.setDate(1); inicioMes.setHours(0,0,0,0);
-      const [peritos, informes, mensual, secciones, cobros] = await Promise.all([
+      const [peritos, informes, mensual, secciones, cobros, comentarios] = await Promise.all([
         api("rpc/admin_peritos","POST",{}),
         api("rpc/admin_informes","POST",{p_limite:300}),
         api("rpc/admin_mensual","POST",{p_meses:6}),
         api("rpc/admin_uso_secciones","POST",{p_desde:inicioMes.toISOString()}),
         api("cobros?select=*&order=fecha.desc,created_at.desc"),
+        api("comentarios?select=*&order=created_at.desc&limit=200").catch(()=>null), // null = tabla sin crear
       ]);
-      setData({peritos:peritos||[], informes:informes||[], mensual:mensual||[], secciones:secciones||[], cobros:cobros||[]});
+      setData({peritos:peritos||[], informes:informes||[], mensual:mensual||[], secciones:secciones||[], cobros:cobros||[], comentarios});
     } catch(e) {
       console.error("Admin:", e);
       setErr(e.status===404
@@ -655,6 +656,23 @@ export default function AdminPanel({token, user, onExit, theme, sb}){
     );
   };
 
+  const vComentarios = () => (
+    <>
+      <Head eyebrow="Clientes" title="Comentarios"/>
+      {!data.comentarios ? <div style={card}><Vacio>Falta crear la tabla de comentarios en Supabase (supabase/migrations/20261222150000_parte_perito.sql).</Vacio></div>
+        : data.comentarios.length===0 ? <div style={card}><Vacio>Todavía no ha escrito ningún perito.</Vacio></div>
+        : <div style={{display:"flex",flexDirection:"column",gap:12}}>
+          {data.comentarios.map(c=><div key={c.id} style={card}>
+            <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginBottom:8}}>
+              <b>{nombreDe(data.peritos.find(p=>p.user_id===c.user_id))}</b><span style={{color:C.muted}}>{fecha(c.created_at)}</span>{c.pantalla&&<Badge>{c.pantalla}</Badge>}
+            </div>
+            <div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.5}}>{c.texto}</div>
+          </div>)}
+          {data.comentarios.length>=200&&<div style={{fontSize:13,color:C.muted}}>Se muestran los 200 más recientes.</div>}
+        </div>}
+    </>
+  );
+
   const vAjustes = () => (
     <>
       <Head eyebrow="Producto" title="Ajustes"/>
@@ -693,14 +711,14 @@ export default function AdminPanel({token, user, onExit, theme, sb}){
   // ── Navegación ──────────────────────────────────────────────────────────────
   const NAV = [
     {g:"Negocio", items:[["inicio","Inicio",LayoutDashboard],["ingresos","Ingresos",Wallet],["costes","Costes y margen",Scale],["analiticas","Analíticas",LineChart]]},
-    {g:"Clientes", items:[["peritos","Peritos",Users],["informes","Informes",FileText]]},
+    {g:"Clientes", items:[["peritos","Peritos",Users],["informes","Informes",FileText],["comentarios","Comentarios",MessageSquare]]},
     {g:"Producto", items:[["planes","Planes",Tags],["ajustes","Ajustes",Settings]]},
   ];
   const nAlertas = alertas.length;
 
   let vista = null;
   if(data && k){
-    vista = ({inicio:vInicio, peritos:vPeritos, informes:vInformes, ingresos:vIngresos, costes:vCostes, ajustes:vAjustes,
+    vista = ({inicio:vInicio, peritos:vPeritos, informes:vInformes, comentarios:vComentarios, ingresos:vIngresos, costes:vCostes, ajustes:vAjustes,
       planes:()=>vProx({titulo:"Planes", fase:"Fase 2 · con Stripe", texto:"Aquí definirás los planes y sus precios, y la app aplicará sola los límites de cada uno. Mientras tanto, asigna a cada perito su plan y su cuota desde su ficha."}),
       analiticas:()=>vProx({titulo:"Analíticas", fase:"Fase 3", texto:"Conversión de prueba a pago, tiempo por sección e informes por garantía y compañía. Los datos ya se están registrando desde hoy."}),
     }[sec]||vInicio)();

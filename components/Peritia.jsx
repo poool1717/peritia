@@ -5,7 +5,7 @@ import {
   Camera, Upload, Mic, MicOff, Loader2, Check, ChevronRight, ChevronLeft, ChevronDown,
   Plus, X, Search, Home, Sparkles, Shield, Building2, Image,
   FileImage, Receipt, Save, Eye, RefreshCw, Edit3, Trash2, GripVertical,
-  ExternalLink, Mail, Info, FlaskConical, Clock, User, HelpCircle,
+  ExternalLink, Mail, Info, FlaskConical, Clock, User, HelpCircle, MessageSquare,
 } from "lucide-react";
 import AdminPanel from "./Admin";
 import { resolverSupabase } from "../lib/supabase/config.js";
@@ -29,6 +29,8 @@ import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapit
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
 import { crearColaGuardado } from "../lib/dominio/colaGuardado.js";
 import { PASOS_GUIA, guiaPendiente, marcarGuiaVista, avisosPerfil } from "../lib/dominio/guiaInicio.js";
+import { CAJA_FIRMA, CAJA_LOGO, LADOS_IMAGEN, imagenValida, imagenInforme, imagenesDesdeFila, cambiosImagenes } from "../lib/dominio/firmaPerito.js";
+import { MAX_NOMBRE, MAX_DIRECCION, gabineteDesdeFila, textosGabinete, paraCSS, cambiosGabinete } from "../lib/dominio/gabinete.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
@@ -956,9 +958,37 @@ const GuiaInicio = ({onCerrar}) => (
   </div>
 );
 
+// ─── COMENTARIOS ─────────────────────────────────────────────────────────────
+// El perito cuenta qué falla o qué echa en falta. Se guarda con la pantalla en
+// la que estaba, sin datos del expediente.
+const MAX_COMENTARIO = 2000;
+const VentanaComentario = ({onEnviar,onCerrar}) => {
+  const [texto,setTexto] = useState("");
+  const [estado,setEstado] = useState("idle"); // idle | enviando | ok | error
+  const enviar = async () => { setEstado("enviando"); setEstado(await onEnviar(texto.trim())?"ok":"error"); };
+  return <div role="dialog" aria-modal="true" aria-label="Enviar un comentario" style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    <div style={{background:C.white,borderRadius:16,maxWidth:560,width:"100%",maxHeight:"90vh",overflowY:"auto",padding:"26px 24px"}}>
+      {estado==="ok"?<>
+        <h2 role="status" style={{fontSize:26,fontWeight:600,marginBottom:6}}>Gracias, lo hemos recibido</h2>
+        <p style={{fontSize:17,color:C.muted,marginBottom:18}}>Tu comentario nos ayuda a mejorar PERIT.IA.</p>
+        <div style={{textAlign:"right"}}><button className="btn-g p" onClick={onCerrar}>Cerrar</button></div>
+      </>:<>
+        <h2 style={{fontSize:26,fontWeight:600,marginBottom:6}}>¿Qué mejorarías?</h2>
+        <p style={{fontSize:17,color:C.muted,marginBottom:14}}>Cuéntanos qué falla o qué echas en falta. No escribas datos de tus clientes.</p>
+        <textarea autoFocus aria-label="Tu comentario" value={texto} onChange={e=>setTexto(e.target.value)} maxLength={MAX_COMENTARIO} rows={6} style={{...inpStyle(false),resize:"vertical",lineHeight:1.5}}/>
+        {estado==="error"&&<div role="alert" style={{color:C.red,fontSize:16,marginTop:10}}>No se ha podido enviar. Tu texto sigue aquí: inténtalo de nuevo.</div>}
+        <div style={{display:"flex",gap:10,justifyContent:"flex-end",flexWrap:"wrap",marginTop:16}}>
+          <button className="btn-g n" onClick={onCerrar}>Cancelar</button>
+          <button className="btn-g p" onClick={enviar} disabled={!texto.trim()||estado==="enviando"} style={{opacity:texto.trim()?1:.5}}>{estado==="enviando"?"Enviando…":"Enviar"}</button>
+        </div>
+      </>}
+    </div>
+  </div>;
+};
+
 // ─── CABECERA Y MENÚ ─────────────────────────────────────────────────────────
 // La misma en todas las pantallas menos el editor (que lleva sus pasos) y Admin.
-//   nav: { inicio, nuevo, perfil, admin (o null), salir }
+//   nav: { inicio, nuevo, perfil, comentar (o null), admin (o null), salir }
 const Cabecera = ({actual,nav,user}) => {
   const [guia,setGuia] = useState(()=>actual==="dashboard"&&typeof window!=="undefined"&&guiaPendiente(window.localStorage,user?.id));
   const cerrarGuia = () => { marcarGuiaVista(window.localStorage,user?.id); setGuia(false); };
@@ -970,6 +1000,7 @@ const Cabecera = ({actual,nav,user}) => {
         {enlace("dashboard","Inicio",Home,nav.inicio,17)}
         {enlace("perfil","Mi perfil",User,nav.perfil,17)}
         {enlace("ayuda","Ayuda",HelpCircle,()=>setGuia(true),17)}
+        {nav.comentar&&enlace("comentar","Comentarios",MessageSquare,nav.comentar,17)}
       </nav>
       <div style={{flex:1}}/>
       <span className="dash-mail">{user?.email}</span>
@@ -981,6 +1012,7 @@ const Cabecera = ({actual,nav,user}) => {
       {enlace("upload","Nuevo",Plus,nav.nuevo,22)}
       {enlace("perfil","Mi perfil",User,nav.perfil,22)}
       {enlace("ayuda","Ayuda",HelpCircle,()=>setGuia(true),22)}
+      {nav.comentar&&enlace("comentar","Opinar",MessageSquare,nav.comentar,22)}
     </nav>
     {guia&&<GuiaInicio onCerrar={cerrarGuia}/>}
   </>;
@@ -988,26 +1020,70 @@ const Cabecera = ({actual,nav,user}) => {
 
 // ─── MI PERFIL ────────────────────────────────────────────────────────────────
 // Nombre, teléfono y DNI del perito: salen en la firma de cada informe. Son las
-// mismas columnas de `perfiles` que ya se usan al exportar.
-const PerfilPerito = ({perfil,userId,email,onGuardar,nav,onBloqueo}) => {
+// mismas columnas de `perfiles` que ya se usan al exportar. Logo y firma solo se
+// ofrecen si la base de datos tiene sus columnas (`imagenes` distinto de null).
+// Logo y firma: la foto se reduce y pasa a PNG antes de guardarla.
+const prepararImagenPerito = async archivo => {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise((ok,ko)=>{ const i=new window.Image(); i.onload=()=>ok(i); i.onerror=ko; i.src=url; });
+    for(const lado of LADOS_IMAGEN){
+      const {ancho,alto} = medidasFoto(img.naturalWidth,img.naturalHeight,lado);
+      const lienzo = document.createElement("canvas"); lienzo.width=Math.max(1,ancho); lienzo.height=Math.max(1,alto);
+      lienzo.getContext("2d").drawImage(img,0,0,lienzo.width,lienzo.height);
+      const png = imagenValida(lienzo.toDataURL("image/png"));
+      if(png) return png;
+    }
+    return "";
+  } catch { return ""; }
+  finally { URL.revokeObjectURL(url); }
+};
+const ImagenPerito = ({titulo,ayuda,valor,onCambio}) => {
+  const ref = useRef();
+  const [err,setErr] = useState("");
+  const elegir = async e => {
+    const f = e.target.files?.[0]; e.target.value="";
+    if(!f) return;
+    const png = await prepararImagenPerito(f);
+    if(png){ setErr(""); onCambio(png); } else setErr("No se ha podido leer esa imagen. Prueba con una foto o un archivo JPG o PNG.");
+  };
+  return <div style={{marginBottom:18}}>
+    <Lbl c={titulo}/>
+    <div style={{fontSize:15,color:C.muted,marginBottom:8}}>{ayuda}</div>
+    {valor&&<div style={{border:`1px solid ${C.border}`,borderRadius:9,background:C.white,padding:12,marginBottom:10,textAlign:"center"}}><img src={valor} alt={`${titulo} guardada en el perfil`} style={{maxWidth:"100%",maxHeight:110}}/></div>}
+    <input ref={ref} type="file" accept="image/*" aria-label={`Elegir ${titulo.toLowerCase()}`} onChange={elegir} style={{display:"none"}}/>
+    <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+      <button type="button" className="btn-g" onClick={()=>ref.current?.click()}><Upload size={18}/>{valor?"Cambiar":"Elegir imagen"}</button>
+      {valor&&<button type="button" className="btn-g n" onClick={()=>onCambio("")}><Trash2 size={18}/>Quitar</button>}
+    </div>
+    {err&&<div role="alert" style={{color:C.red,fontSize:15,marginTop:6}}>{err}</div>}
+  </div>;
+};
+
+const PerfilPerito = ({perfil,imagenes,gabinete,userId,email,onGuardar,nav,onBloqueo}) => {
   const ini = peritoDesdePerfil(perfil);
   const [nombre,setNombre]     = useState(ini.nombre);
   const [telefono,setTelefono] = useState(ini.telefono);
   const [dni,setDni]           = useState(ini.dni);
+  const [gabNombre,setGabNombre] = useState(gabinete?.nombre||"");
+  const [gabDir,setGabDir]     = useState(gabinete?.direccion||"");
+  const gab = {nombre:gabNombre,direccion:gabDir};
+  const [firma,setFirma]       = useState(imagenes?.firma||"");
+  const [logo,setLogo]         = useState(imagenes?.logo||"");
   const [estado,setEstado]     = useState("idle"); // idle | guardando | ok | error
   const avisos = avisosPerfil({nombre,telefono,dni});
   const [intentado,setIntentado] = useState(false);
-  const sinGuardar = estado!=="ok"&&(nombre!==ini.nombre||telefono!==ini.telefono||dni!==ini.dni);
+  const sinGuardar = estado!=="ok"&&(nombre!==ini.nombre||telefono!==ini.telefono||dni!==ini.dni||Object.keys(cambiosImagenes(imagenes,{firma,logo})).length>0||Object.keys(cambiosGabinete(gabinete,gab)).length>0);
   useEffect(()=>{ onBloqueo(sinGuardar?"Hay cambios sin guardar en tu perfil. ¿Salir sin guardarlos?":null); return ()=>onBloqueo(null); },[sinGuardar]);
   const guardar = async () => {
     setIntentado(true);
     if(avisos.nombre||avisos.telefono||avisos.dni) return;
     setEstado("guardando");
-    setEstado(await onGuardar({nombre,telefono,dni})?"ok":"error");
+    setEstado(await onGuardar({nombre,telefono,dni},{firma,logo},gab)?"ok":"error");
   };
-  const campo = (k,etq,val,set,ph) => <div style={{marginBottom:14}}>
+  const campo = (k,etq,val,set,ph,max) => <div style={{marginBottom:14}}>
     <Lbl c={etq}/>
-    <input aria-label={etq} value={val} onChange={e=>{set(e.target.value);setEstado("idle");}} placeholder={ph} style={inpStyle(false)}/>
+    <input aria-label={etq} value={val} onChange={e=>{set(e.target.value);setEstado("idle");}} placeholder={ph} maxLength={max} style={inpStyle(false)}/>
     {intentado&&avisos[k]&&<div style={{color:C.red,fontSize:15,marginTop:4}}>{avisos[k]}</div>}
   </div>;
   return (
@@ -1015,11 +1091,19 @@ const PerfilPerito = ({perfil,userId,email,onGuardar,nav,onBloqueo}) => {
       <Cabecera actual="perfil" nav={nav} user={{id:userId,email}}/>
       <main className="dash-main" style={{maxWidth:640}}>
         <h1 style={{fontSize:30,fontWeight:600,marginBottom:4}}>Mi perfil</h1>
-        <p style={{color:C.muted,fontSize:17,marginBottom:16}}>Estos datos salen en la firma de tus informes. Los rellenas una vez.</p>
+        <p style={{color:C.muted,fontSize:17,marginBottom:16}}>Estos datos salen en tus informes. Los rellenas una vez.</p>
         <Card>
           {campo("nombre","Nombre completo",nombre,setNombre,"Nombre y apellidos")}
           {campo("telefono","Teléfono",telefono,setTelefono,"Ej: 93 118 51 38")}
           {campo("dni","DNI o NIF",dni,setDni,"Ej: 12345678Z")}
+          {gabinete&&<>
+            {campo("gabinete","Nombre de tu gabinete",gabNombre,setGabNombre,"Sale en la cabecera de cada página",MAX_NOMBRE)}
+            {campo("gabineteDir","Dirección y teléfono del gabinete",gabDir,setGabDir,"Salen al pie de cada página del PDF",MAX_DIRECCION)}
+          </>}
+          {imagenes&&<>
+            <ImagenPerito titulo="Tu firma" ayuda="Firma en un papel blanco, hazle una foto y recórtala para que solo se vea la firma." valor={firma} onCambio={v=>{setFirma(v);setEstado("idle");}}/>
+            <ImagenPerito titulo="Tu logo" ayuda="Sale arriba en la primera página del informe. Si no tienes, déjalo vacío." valor={logo} onCambio={v=>{setLogo(v);setEstado("idle");}}/>
+          </>}
           <div style={{fontSize:15,color:C.muted,marginBottom:14}}>Correo de acceso: {email||"—"}</div>
           <button className="btn-g p" onClick={guardar} disabled={estado==="guardando"}>{estado==="guardando"?"Guardando…":"Guardar"}</button>
           {estado==="ok"&&<div role="status" style={{color:C.green,fontSize:16,marginTop:10}}>Guardado. Saldrá en tus próximos informes.</div>}
@@ -3810,6 +3894,11 @@ export const datosInforme = (cData, dniPerito='') => {
     perito: esc(enc.perito)||'—',
     telPerito: esc(enc.telPerito)||'—',
     dni: esc(enc.dniPerito||dniPerito)||'—',
+    gabinete: escaparHTML(textosGabinete(cData._gabinete).nombre),
+    vistoBueno: escaparHTML(textosGabinete(cData._gabinete).vistoBueno),
+    // Imágenes del perfil, solo mientras se exporta: no se guardan en el expediente.
+    firmaImg: imagenInforme(cData._imagenesPerito?.firma, CAJA_FIRMA, 'Firma del perito'),
+    logoImg: imagenInforme(cData._imagenesPerito?.logo, CAJA_LOGO, 'Logo'),
     emision: fraseEmision(enc.perito),
     comparecencia: fraseComparecencia(enc.modalidadVisita),
     riesgo,
@@ -3894,14 +3983,14 @@ export const buildWordHTML = (cData, dniPerito='') => {
     return `<tr><td width="100%" valign="top" class='foto-cell'>${est.estado!==ESTADO_DOC.IMAGEN?`<p style='font-size:8pt;color:#666'>${escaparHTML(f.name||'Documento')} — ${notaDocumento(est)}.</p>`:`<img src='${f.url}' width="520" style='width:100%;max-width:520pt;height:auto;display:block' border="0"/>`}<div style='font-size:9pt;font-weight:bold;color:#333;margin-top:4pt'>Foto ${i+1}</div>${f.caption?`<div style='font-size:8pt;color:#666;margin-top:1pt'>${escaparHTML(f.caption)}</div>`:''}</td></tr>`;
   };
   const wFotosHTML=wFotos.length?`${(facturasW.length||D.docsCitados.length)?`<div class='page-break'></div>
-<div class='header-gvp'><b style='color:#555'>GABINETE DE VALORACIONES PERICIALES</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
+<div class='header-gvp'><b style='color:#555'>${D.gabinete}</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
 <h3>Reportaje fotográfico.</h3>
 <table class='foto-table' width="100%" cellpadding="4" cellspacing="0">${wFotos.map(wFotoRow).join('')}</table>`:'';
   // E7: los PDF y los documentos sin archivo se citan en una lista; solo las
   // imágenes ocupan página propia.
   const wFacturasHTML=docsCitadosHTML(D.docsCitados)+facturasW.map((f,i)=>{
     return `${(i>0||D.docsCitados.length)?`<div class='page-break'></div>
-<div class='header-gvp'><b style='color:#555'>GABINETE DE VALORACIONES PERICIALES</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
+<div class='header-gvp'><b style='color:#555'>${D.gabinete}</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
 <h3>${escaparHTML(f.tipo)} ${f.numero}${f.name?': '+escaparHTML(f.name):''}</h3>
 <img src='${f.url}' width="520" style='width:100%;max-width:520pt;height:auto;display:block' border="0"/>`;
   }).join('');
@@ -3939,11 +4028,11 @@ export const buildWordHTML = (cData, dniPerito='') => {
   .docs-citados li{margin-bottom:4pt}
 </style></head>
 <body>
-<div style='mso-element:header' id=h1><p style='margin:0;font-size:7.5pt;color:#666'>GABINETE DE VALORACIONES PERICIALES · expediente ${escaparHTML(enc.numReferencia||'')||''}</p></div>
+<div style='mso-element:header' id=h1><p style='margin:0;font-size:7.5pt;color:#666'>${D.gabinete?D.gabinete+' · ':''}expediente ${escaparHTML(enc.numReferencia||'')||''}</p></div>
 <div style='mso-element:footer' id=f1><p style='margin:0;text-align:center;font-size:7.5pt;color:#666'>Página <span style="mso-field-code:' PAGE '">1</span> de <span style="mso-field-code:' NUMPAGES '">1</span></p></div>
 <div class=Section1>
-<div class='header-gvp'><b style='color:#555'>GABINETE DE VALORACIONES PERICIALES</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
-<h1>INFORME PERICIAL</h1>
+<div class='header-gvp'><b style='color:#555'>${D.gabinete}</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
+${D.logoImg?`<p style="margin:0 0 8pt">${D.logoImg}</p>`:''}<h1>INFORME PERICIAL</h1>
 <table style='margin-top:16pt'><tr>
   <td><span class='field-label'>Compañía</span><span class='field-value'>${escaparHTML(normCompania(enc.compania)||'')||'—'}</span></td>
   <td><span class='field-label'>Nº Referencia</span><span class='field-value'>${escaparHTML(enc.numReferencia||'')||'—'}</span></td>
@@ -3968,7 +4057,7 @@ export const buildWordHTML = (cData, dniPerito='') => {
 <p class='intro'>El que suscribe en cumplimiento del artículo 335.2 de la Ley 1/2000 de Enjuiciamiento Civil, manifiesta bajo promesa de decir verdad, que ha actuado y actuará con la mayor objetividad posible, tomando en consideración tanto lo que pueda favorecer como lo que sea susceptible de causar perjuicio a cualquiera de las partes.</p>
 <p class='intro'>La valoración económica sugerida, así como cualquier observación relativa a coberturas, exclusiones y/o responsabilidad del presente informe, queda supeditada en todo caso a criterio de la Compañía en base de la póliza suscrita.</p>
 <div class='page-break'></div>
-<div class='header-gvp'><b style='color:#555'>GABINETE DE VALORACIONES PERICIALES</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
+<div class='header-gvp'><b style='color:#555'>${D.gabinete}</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
 <h2>1. VERIFICACIÓN DEL RIESGO Y PÓLIZA.</h2>
 <h3>1.1. Descripción del riesgo:</h3>
 <ul class='bullet'>${riesgoLines.map(l=>`<li>${l}</li>`).join('')}</ul>
@@ -4025,17 +4114,17 @@ ${w4Indemn?`<p style='white-space:pre-wrap'>${w4Indemn}</p>`:''}
 <p>Por nuestra parte damos por finalizada la intervención en el siniestro, quedando a su disposición ante cualquier aclaración que estimen oportuna.</p>
 <p style='margin-top:16pt'>En ${D.lugarFirma}, a ${D.fechaFirma}</p>
 <table style='margin-top:20pt;width:100%'><tr>
-<td style='width:50%;vertical-align:top'><p style='font-style:italic'>VºBº técnico GVP</p><div class='firma-box'>&nbsp;</div></td>
+<td style='width:50%;vertical-align:top'><p style='font-style:italic'>${D.vistoBueno}</p><div class='firma-box'>&nbsp;</div></td>
 <td style='width:50%;text-align:right;vertical-align:top'>
 <p style='font-style:italic'>Perito: ${D.perito}</p>
 <p style='font-style:italic'>Telef: ${D.telPerito}</p>
 <p style='font-style:italic'>DNI: ${D.dni}</p>
 <p style='font-style:italic'>Firma perito:</p>
-<div class='firma-box'>&nbsp;</div></td>
+${D.firmaImg||"<div class='firma-box'>&nbsp;</div>"}</td>
 </tr></table>
 </div>
 ${(D.documentos.length||wFotos.length)?`<div class='page-break'></div>
-<div class='header-gvp'><b style='color:#555'>GABINETE DE VALORACIONES PERICIALES</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
+<div class='header-gvp'><b style='color:#555'>${D.gabinete}</b><span style='color:#666'>expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
 <h2>Anexos.</h2>`:''}
 ${wFacturasHTML}
 ${wFotosHTML}
@@ -4144,7 +4233,8 @@ export const buildPDFHTML = (cData, dniPerito='') => {
   // siguientes. El texto se escapa para la cadena CSS.
   // En CSS no valen las entidades HTML: "<" y ">" se escriben como \3C y \3E
   // (se ven igual y no pueden cerrar la etiqueta <style>).
-  const refCSS=String(enc.numReferencia||'').replace(/[\\"\n\r]/g,' ').replace(/</g,'\\3C ').replace(/>/g,'\\3E ');
+  const refCSS=paraCSS(enc.numReferencia||'');
+  const gab=textosGabinete(cData._gabinete), gabCSS=paraCSS(gab.nombre), dirCSS=paraCSS(gab.direccion);
 
   const html=`<!DOCTYPE html><html>
 <head><meta charset="utf-8"/><title>Informe Pericial ${escaparHTML(enc.numReferencia||'')||''}</title>
@@ -4152,7 +4242,7 @@ export const buildPDFHTML = (cData, dniPerito='') => {
   @page{
     size:A4;margin:24mm 15mm 18mm 15mm;
     @top-left{
-      content:"GABINETE DE VALORACIONES PERICIALES";
+      content:"${gabCSS}";
       font-family:Arial,sans-serif;font-size:8pt;font-weight:bold;color:#555;
       vertical-align:bottom;padding-bottom:3pt;border-bottom:0.4pt solid #888;margin-bottom:6mm;
     }
@@ -4162,7 +4252,7 @@ export const buildPDFHTML = (cData, dniPerito='') => {
       vertical-align:bottom;padding-bottom:3pt;border-bottom:0.4pt solid #888;margin-bottom:6mm;
     }
     @bottom-center{
-      content:"Avda. Josep Tarradellas, 38 · 08029 Barcelona · Tel: 93.118.51.38 — Página " counter(page) " de " counter(pages);
+      content:"${dirCSS?dirCSS+' — ':''}Página " counter(page) " de " counter(pages);
       font-family:Arial,sans-serif;font-size:7.5pt;color:#666;
     }
   }
@@ -4211,8 +4301,8 @@ export const buildPDFHTML = (cData, dniPerito='') => {
   }
 </style></head>
 <body>
-<div class="hdr"><span class="hdr-left">GABINETE DE VALORACIONES PERICIALES</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
-<h1>INFORME PERICIAL</h1>
+<div class="hdr"><span class="hdr-left">${D.gabinete}</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
+${D.logoImg?`<p style="margin:0 0 8pt">${D.logoImg}</p>`:''}<h1>INFORME PERICIAL</h1>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Compañía</span><span class="fv">${escaparHTML(normCompania(enc.compania)||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº Referencia</span><span class="fv">${escaparHTML(enc.numReferencia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº Póliza</span><span class="fv">${escaparHTML(enc.numPoliza||'')||'—'}</span></div></div></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Ramo</span><span class="fv">${escaparHTML(enc.ramo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Garantía</span><span class="fv">${escaparHTML(enc.garantia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Total de daños</span><span class="fv">${fmtPDF(totalDano)} €</span></div></div></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Fecha Encargo</span><span class="fv">${escaparHTML(enc.fechaEncargo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Fecha Siniestro</span><span class="fv">${escaparHTML(enc.fechaSiniestro||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº de Encargo</span><span class="fv">${escaparHTML(enc.numExpInterno||'')||'—'}</span></div></div></div>
@@ -4225,7 +4315,7 @@ export const buildPDFHTML = (cData, dniPerito='') => {
 <p class="intro">El que suscribe en cumplimiento del artículo 335.2 de la Ley 1/2000 de Enjuiciamiento Civil, manifiesta bajo promesa de decir verdad, que ha actuado y actuará con la mayor objetividad posible, tomando en consideración tanto lo que pueda favorecer como lo que sea susceptible de causar perjuicio a cualquiera de las partes.</p>
 <p class="intro">La valoración económica sugerida, así como cualquier observación relativa a coberturas, exclusiones y/o responsabilidad del presente informe, queda supeditada en todo caso a criterio de la Compañía en base de la póliza suscrita.</p>
 <div class="page-break"></div>
-<div class="hdr"><span class="hdr-left">GABINETE DE VALORACIONES PERICIALES</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
+<div class="hdr"><span class="hdr-left">${D.gabinete}</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
 <h2>1.&nbsp;&nbsp;&nbsp;VERIFICACIÓN DEL RIESGO Y PÓLIZA.</h2>
 <h3>1.1. Descripción del riesgo:</h3>
 <ul class="viñetas">${rLines.filter(Boolean).map(l=>`<li>${l}</li>`).join('')}</ul>
@@ -4277,21 +4367,21 @@ ${d4Indemn?`<p style="white-space:pre-wrap;margin-top:8pt">${d4Indemn}</p>`:''}
 <p>Por nuestra parte damos por finalizada la intervención en el siniestro, quedando a su disposición ante cualquier aclaración que estimen oportuna.</p>
 <p style="margin-top:12pt">En ${D.lugarFirma}, a ${today}</p>
 <table class="firma-table"><tr>
-<td style="width:50%"><p>VºBº técnico GVP</p><div class="firma-box"></div></td>
-<td style="width:50%;text-align:right"><p>Perito: ${D.perito}</p><p>Telef: ${D.telPerito}</p><p>DNI: ${D.dni}</p><p>Firma perito:</p><div class="firma-box"></div></td>
+<td style="width:50%"><p>${D.vistoBueno}</p><div class="firma-box"></div></td>
+<td style="width:50%;text-align:right"><p>Perito: ${D.perito}</p><p>Telef: ${D.telPerito}</p><p>DNI: ${D.dni}</p><p>Firma perito:</p>${D.firmaImg||'<div class="firma-box"></div>'}</td>
 </tr></table>
 </div>
 ${(D.documentos.length||allFotos.length)?`
 <div class="page-break"></div>
-<div class="hdr"><span class="hdr-left">GABINETE DE VALORACIONES PERICIALES</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
+<div class="hdr"><span class="hdr-left">${D.gabinete}</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>
 <h2 style="text-align:left">Anexos.</h2>
 ${docsCitadosHTML(D.docsCitados)}
 ${facturasD.map((f,i)=>`${(i>0||D.docsCitados.length)?`<div class="page-break"></div>
-<div class="hdr"><span class="hdr-left">GABINETE DE VALORACIONES PERICIALES</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
+<div class="hdr"><span class="hdr-left">${D.gabinete}</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
 <h3>${escaparHTML(f.tipo)} ${f.numero}${f.name?': '+escaparHTML(f.name):''}</h3>
 <img src="${f.url}" style="width:100%;height:auto" alt="${escaparHTML(f.name||'')}" ${IMG_ONERROR}/>`).join('')}
 ${allFotos.length?`${(facturasD.length||D.docsCitados.length)?`<div class="page-break"></div>
-<div class="hdr"><span class="hdr-left">GABINETE DE VALORACIONES PERICIALES</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
+<div class="hdr"><span class="hdr-left">${D.gabinete}</span><span class="hdr-right">expediente ${escaparHTML(enc.numReferencia||'')||''}</span></div>`:''}
 <h3>Reportaje fotográfico.</h3>
 <div class="anex-foto">${allFotos.map((f,i)=>{
   const est=clasificarDocumentos([f])[0];
@@ -4338,7 +4428,7 @@ const exportPDF = (cData, dniPerito='') => {
 // Último paso: comprobación por secciones y descarga. Los errores que impiden
 // exportar (P-29, `bloqueantes`) desactivan las dos descargas; lo demás avisa
 // y deja seguir.
-const PantallaExportar = ({cData, perfil, token, filas, bloqueantes, onGoTo, onInicio, onExported}) => {
+const PantallaExportar = ({cData, perfil, imagenes, gabinete, token, filas, bloqueantes, onGoTo, onInicio, onExported}) => {
   const inicial = peritoDesdePerfil(perfil);
   const [dni,setDni]         = useState(inicial.dni);
   const [perito,setPerito]   = useState(inicial.nombre);
@@ -4359,7 +4449,8 @@ const PantallaExportar = ({cData, perfil, token, filas, bloqueantes, onGoTo, onI
   const urlDeDoc = useUrlsFirmadas(docsAparte, token);
   const pdfsAparte = pdfsParaEntregar(docsAparte.map(d=>({...d,url:urlDeDoc(d)})));
 
-  const cDataWithPerito = () => ({...cData, encargo:{...cData.encargo, perito, telPerito, dniPerito:dni}});
+  const [conFirma,setConFirma] = useState(true);
+  const cDataWithPerito = () => ({...cData, _gabinete:gabinete, _imagenesPerito:{firma:conFirma?imagenes?.firma:"", logo:imagenes?.logo}, encargo:{...cData.encargo, perito, telPerito, dniPerito:dni}});
 
   // DT-11: antes de exportar, cada archivo del bucket pasa a su enlace firmado.
   const handlePDF = async () => {
@@ -4403,6 +4494,14 @@ const PantallaExportar = ({cData, perfil, token, filas, bloqueantes, onGoTo, onI
           <div><Lbl c="DNI"/><input aria-label="DNI del perito" value={dni} onChange={e=>setDni(e.target.value)} placeholder="Ej: B13809660" style={inpStyle(false)}/></div>
         </div>
         <div style={{fontSize:14.5,color:C.muted,marginTop:8}}>Si los cambias, se guardan para los siguientes informes.</div>
+        {imagenes?.firma
+          ?<label style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",marginTop:14,fontSize:17,cursor:"pointer",minHeight:44}}>
+            <input type="checkbox" checked={conFirma} onChange={e=>setConFirma(e.target.checked)} style={{width:22,height:22,flexShrink:0}}/>
+            Poner mi firma en el informe
+            <img src={imagenes.firma} alt="Tu firma" style={{maxHeight:44,maxWidth:140,opacity:conFirma?1:.35}}/>
+          </label>
+          :imagenes&&<div style={{fontSize:15.5,color:C.ink,marginTop:10}}>El informe saldrá con el recuadro de firma vacío. Puedes añadir tu firma en «Mi perfil».</div>}
+        {gabinete&&!gabinete.nombre&&<div style={{fontSize:15.5,color:C.ink,marginTop:10}}>El informe saldrá sin nombre de gabinete. Puedes ponerlo en «Mi perfil».</div>}
       </Card>
 
       {pdfsAparte.length>0&&<>
@@ -4565,7 +4664,7 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
   );
 };
 
-const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef}) => {
+const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef}) => {
   // El paso lo lleva App, que es quien sabe volver con «Atrás».
   const exportOpen = paso==="exportar";
   const sec = exportOpen?"informe":paso;
@@ -4797,7 +4896,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,perf
       <div ref={contentRef} style={{flex:1,minHeight:0,overflowY:"auto",background:C.bg}}>
         <div className="editor-content" style={{width:"100%",maxWidth:1180,margin:"0 auto",padding:"24px 28px 48px"}}>
           {exportOpen
-            ? <PantallaExportar cData={cData} perfil={perfil} token={token} filas={filasExportar} bloqueantes={revBloqueantes}
+            ? <PantallaExportar cData={cData} perfil={perfil} imagenes={imagenes} gabinete={gabinete} token={token} filas={filasExportar} bloqueantes={revBloqueantes}
                 onGoTo={setSec} onInicio={onBack} onExported={(d,formato)=>onExported?.(d,formato,cronoRef.current.retirar())}/>
             : <>
                 {pasoActual&&<details className="ayuda" open={ayudaAbierta}>
@@ -4808,6 +4907,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,perf
                 {sec==="informe"&&<NavBottom onPrev={goPrev} prevLabel="Fotos y anexos" onNext={()=>onPaso("exportar")} nextLabel="Revisar y descargar"/>}
               </>}
           <div className="editor-pie" style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:12,flexWrap:"wrap",fontSize:14,color:C.muted}}>
+            {comentar&&<button className="btn-g n" onClick={comentar}><MessageSquare size={18}/>Enviar un comentario</button>}
             <span>Uso de la IA en este informe: {((tokens.i||0)+(tokens.o||0)).toLocaleString("es-ES")} tokens · {costEur.toFixed(4)} €</span>
           </div>
         </div>
@@ -4905,6 +5005,10 @@ export default function App(){
   // renueva solo con el refresh_token antes de que caduque.
   const [isAdmin,setIsAdmin] = useState(false);
   const [perfil,setPerfil]   = useState({}); // I-2: nombre, teléfono y DNI del perito (tabla perfiles)
+  const [imagenes,setImagenes] = useState(null); // firma y logo; null = la base de datos no los tiene o no se han leído
+  const [gabinete,setGabinete] = useState(null); // nombre y dirección; null = igual que las imágenes
+  const [puedeComentar,setPuedeComentar] = useState(false); // la base de datos tiene la tabla de comentarios
+  const [comentando,setComentando] = useState(false);
   const [perfilListo,setPerfilListo] = useState(false); // la lectura del perfil terminó bien (aunque esté vacío)
   const refreshRef = useRef({rt:null, exp:0});
 
@@ -4942,6 +5046,15 @@ export default function App(){
     const pf = await sbDb(`perfiles?id=eq.${u.id}&select=nombre,dni,telefono`,'GET',null,tk);
     setPerfil(Array.isArray(pf)&&pf[0]?pf[0]:{});
     setPerfilListo(Array.isArray(pf)); // null = no se pudo leer: no se dice que falta el nombre
+    // Consultas aparte: si a la base de datos le falta alguna de estas partes,
+    // el resto del perfil se lee igual y esa opción no se ofrece.
+    const leer = ruta => sbDb(ruta,'GET',null,tk).catch(()=>null);
+    const [img,gab,com] = await Promise.all([
+      leer(`perfiles?id=eq.${u.id}&select=firma,logo`),
+      leer(`perfiles?id=eq.${u.id}&select=gabinete,gabinete_direccion`),
+      leer('comentarios?select=id&limit=1'),
+    ]);
+    setImagenes(imagenesDesdeFila(img)); setGabinete(gabineteDesdeFila(gab)); setPuedeComentar(Array.isArray(com));
     applySession(tk, s);
     setUser(u); loadCases(tk);
     return null;
@@ -4970,7 +5083,7 @@ export default function App(){
     colaRef.current.vaciar(); colaFotos.vaciar(); pdfsAbiertos.clear();
     handleSignOut();
   };
-  const handleSignOut = () => { borrarSesionGuardada(almacenSesion(), SB_URL); setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); setSituado(false); lugarPrevioRef.current=null; memoriaInicioRef.current={}; window.history.replaceState(null,'','#/'); };
+  const handleSignOut = () => { borrarSesionGuardada(almacenSesion(), SB_URL); setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setImagenes(null); setGabinete(null); setPuedeComentar(false); setComentando(false); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); setSituado(false); lugarPrevioRef.current=null; memoriaInicioRef.current={}; window.history.replaceState(null,'','#/'); };
 
   // C-3. Guardado en Supabase: crea el expediente si todavía no existe en la
   // base de datos y, si ya existe, lo actualiza. La regla vive en
@@ -5067,7 +5180,7 @@ export default function App(){
   irARef.current = irA;
   const puedeSalir = () => !bloqueoRef.current||confirm(bloqueoRef.current);
   const ir = vista => { if(view!==vista&&puedeSalir()) irA({vista}); };
-  const nav = {inicio:()=>ir("dashboard"),nuevo:()=>ir("upload"),perfil:()=>ir("perfil"),admin:isAdmin?()=>ir("admin"):null,salir};
+  const nav = {comentar:puedeComentar?()=>setComentando(true):null,inicio:()=>ir("dashboard"),nuevo:()=>ir("upload"),perfil:()=>ir("perfil"),admin:isAdmin?()=>ir("admin"):null,salir};
   const lugar = {vista:view,...(view==="editor"&&active?{local:active.id,caso:active._sbId||active.id,paso}:{})};
   lugarRef.current = lugar;
   const direccion = rutaDe(lugar);
@@ -5102,13 +5215,15 @@ export default function App(){
   // exportación. Se guardan en el expediente (quién firmó) en la MISMA
   // actualización que el estado, para que una no pise a la otra, y en su
   // perfil si han cambiado.
-  // «Mi perfil»: guarda nombre, teléfono y DNI y dice si salió bien.
-  const guardarPerfil = async datos => {
+  // «Mi perfil»: guarda nombre, teléfono, DNI, firma y logo, y dice si salió bien.
+  const guardarPerfil = async (datos, nuevas, gabNuevo) => {
     if(!user?.id||!tokenRef.current) return false;
     const d = peritoDesdePerfil(datos);
-    const r = await sbDb(`perfiles?id=eq.${user.id}`,'PATCH',d,tokenRef.current);
+    const r = await sbDb(`perfiles?id=eq.${user.id}`,'PATCH',{...d,...cambiosImagenes(imagenes,nuevas),...cambiosGabinete(gabinete,gabNuevo)},tokenRef.current).catch(()=>null);
     if(!Array.isArray(r)||r.length===0) return false;
     setPerfil(p=>({...p,...d}));
+    if(gabinete) setGabinete(gabineteDesdeFila([{gabinete:gabNuevo?.nombre,gabinete_direccion:gabNuevo?.direccion}]));
+    if(imagenes) setImagenes({firma:nuevas?.firma||"", logo:nuevas?.logo||""});
     return true;
   };
   const markExported = async (datosPerito, formato, segundosActivos=0) => {
@@ -5146,11 +5261,19 @@ export default function App(){
   if(!user && restaurando) return <><div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:14}}>Recuperando tu sesión…</div><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!user) return <><LoginScreen onAuth={handleAuth}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!situado && view==="dashboard" && leerRuta(window.location.hash).vista!=="dashboard") return <><div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:16}}>Abriendo donde lo dejaste…</div><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="perfil") return <><PerfilPerito perfil={perfil} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="upload") return <><UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  const enviarComentario = async texto => {
+    if(!user?.id||!tokenRef.current) return false;
+    const pantalla = view==="editor"?`editor: ${paso}`:view;
+    const r = await sbDb('comentarios','POST',{texto,pantalla},tokenRef.current).catch(()=>null);
+    return Array.isArray(r)&&r.length>0;
+  };
+  const ventanaComentario = comentando&&puedeComentar&&<VentanaComentario onEnviar={enviarComentario} onCerrar={()=>setComentando(false)}/>;
+  if(view==="perfil") return <>{ventanaComentario}<PerfilPerito perfil={perfil} imagenes={imagenes} gabinete={gabinete} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="upload") return <>{ventanaComentario}<UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <><ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
+    {ventanaComentario}
     <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={nav.nuevo} onOpen={openCase} onDelete={deleteCase} user={user} loading={sbLoading} perfil={perfil} nav={nav} memoria={memoriaInicioRef.current}/>
     <TestBadge/>
     <link rel="stylesheet" href={FONT}/>

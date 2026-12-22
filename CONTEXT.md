@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 40, **datos del tiempo fiables y para toda España**, a petición de Pol. Cambia qué se dice cuando falta un dato («Sin datos» en vez de «No»); no cambian los umbrales, el baremo, las coberturas ni Supabase. 869 tests. PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 41, **logo, firma y gabinete del perito en el informe, y comentarios de los peritos**. Migración nueva `20261222150000_parte_perito.sql`, solo para el Supabase de test; pendiente de que la ejecute Pol. Sin cambios en cálculo, baremo ni coberturas. 886 tests. Rama `claude/project-thread-ykckz0`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 40, **datos del tiempo fiables y para toda España**, a petición de Pol. Cambia qué se dice cuando falta un dato («Sin datos» en vez de «No»); no cambian los umbrales, el baremo, las coberturas ni Supabase. 869 tests. PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 39, **Catastro con direcciones abreviadas y comprobación de la finca**. Sin cambios en cálculo, baremo, coberturas ni Supabase. 852 tests. Rama `claude/project-thread-rfd9za`; PR hacia `test`)
 
@@ -535,7 +537,10 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 ## Lo que está completado y funcionando
 
-- ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37). Pendiente: logo y firma escaneada (necesitan almacenamiento en Supabase: permiso de Pol) y botón de comentarios (falta decidir dónde llegan).
+- ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37).
+- ✅ Logo y firma del perito (`lib/dominio/firmaPerito.js`, sesión 41): se suben en «Mi perfil» y salen en Word y PDF. Al exportar se puede quitar la firma. Se guardan como PNG en `perfiles`, no en el bucket. Si la base de datos no tiene las columnas (hoy, producción), la app no los ofrece y el informe sale como antes. Sin comprobar con Word real.
+- ✅ Gabinete del perito (`lib/dominio/gabinete.js`, sesión 41): nombre y dirección se ponen en «Mi perfil» y salen en cabecera, pie del PDF y visto bueno. Antes iban fijos los de GVP para todos. Sin rellenar, el informe no nombra a ningún gabinete; sin las columnas (hoy, producción), sale como antes.
+- ✅ Comentarios de los peritos (sesión 41): botón en el menú y al pie del editor. Se guardan en `public.comentarios` con la pantalla de origen y se leen en Admin → Comentarios.
 
 ### Core
 - [x] **Panel de administración — Fase 1 (sesión 22):** Inicio, Ingresos (cobros manuales), Costes y margen, Peritos (plan, cuota, notas, bloqueo), Informes (metadatos) y Ajustes. Migración aplicada en Supabase; pendiente de validar en producción tras fusionar.
@@ -747,6 +752,8 @@ Datos hardcodeados:
 ---
 
 ## Próximos pasos pendientes (roadmap)
+
+- [ ] Ejecutar `20261222150000_parte_perito.sql` en el Supabase de test (lo hace Pol; se puede repetir). En producción hace falta otro permiso, antes de llevar esta versión a `main`.
 
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
