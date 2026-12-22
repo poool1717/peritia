@@ -9,46 +9,58 @@ import {
 } from "lucide-react";
 import AdminPanel from "./Admin";
 import PanelDocumentos, { AvisoSubidas, NotasVisita } from "./PanelDocumentos";
+import RevisarInforme from "./RevisarInforme";
 import { resolverSupabase } from "../lib/supabase/config.js";
 import { guardarSesion, borrarSesionGuardada, restaurarSesion } from "../lib/dominio/sesionGuardada.js";
 
 import {
-  BAREMO, PCT_INDIRECTO, TABLAS_ARQ, findProvincia,
+  PCT_INDIRECTO, TABLAS_ARQ, findProvincia,
   getModuloArq, getFactorArq, calcVPreexCont,
-  fmt, norm, parseCap,
+  fmt, parseCap,
   calcPartida, resolvePartidas, getPartidas, sumRepos, sumIVA, sumReal,
   calcReglas, calcRegla, reglaPartida, sumAjustado, calcIndemnizacion, fraseIndemn,
-  matchBaremo,
 } from "../lib/dominio/calculo.js";
 import { avisosDelRiesgo, UMBRAL_INFRASEGURO_SOSPECHOSO } from "../lib/dominio/alertas.js";
 import { facturaPerdida, tieneArchivoEnMemoria, facturaSec3ParaExportar, fuentesDeFacturas, adjuntarUrlsSubidas } from "../lib/dominio/facturas.js";
 import { rutaAnexo, firmarRutas, firmarCaso, resolverUrl } from "../lib/dominio/anexosAlmacen.js";
 import { consultarInmueble } from "../lib/dominio/catastro.js";
-import { meteoSupera, columnasMeteo, avisoMeteo, datosParaRedactar, fuenteMeteo } from "../lib/dominio/meteo.js";
+import { meteoSupera, columnasMeteo, avisoMeteo, fuenteMeteo } from "../lib/dominio/meteo.js";
 import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
-import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
+import { fraseComparecencia, normalizarModalidad, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
 import { crearColaGuardado } from "../lib/dominio/colaGuardado.js";
 import { PASOS_GUIA, guiaPendiente, marcarGuiaVista, avisosPerfil } from "../lib/dominio/guiaInicio.js";
 import { CAJA_FIRMA, CAJA_LOGO, LADOS_IMAGEN, imagenValida, imagenInforme, imagenesDesdeFila, cambiosImagenes } from "../lib/dominio/firmaPerito.js";
 import { MAX_NOMBRE, MAX_DIRECCION, gabineteDesdeFila, textosGabinete, paraCSS, cambiosGabinete } from "../lib/dominio/gabinete.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
+import { normCompania, combinarEncargo } from "../lib/dominio/datosEncargo.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
 import { origenDato, instruccionOrigenes, sinBloqueOrigenes, CAMPOS_ORIGEN_ENCARGO, CAMPOS_ORIGEN_POLIZA } from "../lib/dominio/origenDatos.js";
 import { crearColaFotos, medidasFoto, nombreFoto, PIES_FOTO } from "../lib/dominio/fotosVisita.js";
 import {
-  PANEL_VACIO, panelConAlgo, datosDelPanel, archivosParaAnexos, insertarEnOrden, crearTurnos,
+  PANEL_VACIO, panelConAlgo, anadirArchivos, datosDelPanel, archivosParaAnexos, insertarEnOrden, crearTurnos,
   visitaEnInforme, fechaDeCalendario, fechaParaCalendario, paraValorar, pasarAValoracion,
 } from "../lib/dominio/panelDocumentos.js";
 import { PASOS, ESTADOS_PASO, estadoPaso, filasRevision } from "../lib/dominio/pasosInforme.js";
 import { rutaDe, leerRuta, creaPaso, tituloDe } from "../lib/dominio/rutas.js";
 import { huellaTabla, aplicarTablaIA, mensajeTrasTablaIA } from "../lib/dominio/tablaIA.js";
+import {
+  peticionMeteo, peticionBaremo, peticionFactura, partidasDeBaremo, partidasDeFactura, sanearPartida, rellenoRiesgo, rellenoReglas,
+  rellenoGarantia, rellenoCobertura, rellenosVivos, datosDeCatastro, avisoDeCatastro, generarInforme, generacionIncompleta, pasosNecesarios,
+  peticionCausas, peticionDanos, leerRedaccion, moverAValoracion, leerDocumentos, escribirTabla,
+} from "../lib/dominio/generarInforme.js";
+import {
+  lineasInforme, lineasPartidas, estadoInforme, estaConfirmado, partidaSinTocar, aplicarCambios, anotarHistorial, extrasDe,
+} from "../lib/dominio/informeEditable.js";
+import {
+  fusionarEncargo, derivadosDelEncargo, textosPorRehacer, tablaPorRehacer, destinoPartidas, resolverPropuesta, quitarFactura,
+} from "../lib/dominio/nuevosDocumentos.js";
 import { seccionesHechas, estadoExpediente, siguientePaso, coincideBusqueda, masRecientePrimero, expedienteParaContinuar, tiempoMedioTerminados, saludo } from "../lib/dominio/panelInicio.js";
 import { estadosSeccion1, etiquetasSeccion1 } from "../lib/dominio/bloquesSeccion1.js";
 import {
   esErrorIA, mensajeErrorIA, respuestaTextoIA, textoParaInforme, textoLiteralParaInforme, limpiarMarkdown, escaparHTML, textoInstantPorDefecto, fraseEmision,
-  fechaInforme, importeInforme, mismoTextoAutomatico, reglasRedaccionIA, SEC4_INTROS, sec4IntroAuto, sec4IndemnAuto, textoIntroVigente, textoIndemnVigente,
+  fechaInforme, importeInforme, reglasRedaccionIA, SEC4_INTROS, sec4IntroAuto, sec4IndemnAuto, textoIntroVigente, textoIndemnVigente,
 } from "../lib/dominio/textosInforme.js";
 import { clasificarDocumentos, ESTADO_DOC, notaDocumento, hayDocumentosAportados, pdfsParaEntregar } from "../lib/dominio/anexosInforme.js";
 import { revisarInforme, erroresBloqueantes, textoSeccion2, textoSeccion3, discrepanciaIndemnizacion } from "../lib/dominio/revisionInforme.js";
@@ -92,9 +104,6 @@ const ARQ_N3 = {
   "Urbanización - Obra civil":[{k:"urb_urbanizacion",l:"Urbanización / Plaza / Parque / Cementerio"}],
 };
 const COMPANIAS = ["AXA Seguros","Mapfre","Allianz","Generali","Zurich","Helvetia","Mutua Madrileña","Caser","Reale","Santalucía","Pelayo","BBVA Seguros","Catalana Occidente","Línea Directa"];
-// AXA aparece en los documentos con muchos nombres (AXA, AXA Seguros, AXA Seguros Generales SA…);
-// el nombre comercial en el informe debe ser siempre "AXA Seguros".
-const normCompania = c => /\bAXA\b/i.test(String(c||"")) ? "AXA Seguros" : (c||"");
 const TIPOS_USO = ["Hotel / Apart-hotel","Hostal / Pensión","Local comercial","Oficinas","Vivienda unifamiliar","Piso / Apartamento","Comunidad de propietarios","Industria / Nave","Restaurante / Bar","Otro"];
 const TIPOS_GARANTIA = ["Continente","Contenido","Terceros implicados"];
 
@@ -146,6 +155,9 @@ const callClaude = async (system, userContent, onTokens, maxTok=1500, seccion="o
   return (d.content||[]).map(b=>b.text||"").join("");
 };
 
+
+// Lanza una de las peticiones de lib/dominio/generarInforme.js.
+const pedirIA = (p, onTokens) => callClaude(p.system, p.contenido, onTokens, p.maxTok, p.seccion);
 
 // ─── SUPABASE CLIENT ─────────────────────────────────────────────────────────
 // La base de datos a la que apunta la app llega por variable de entorno, para
@@ -1497,6 +1509,59 @@ const FechaVisita = ({enc,onChange}) => {
   );
 };
 
+// ─── LEER ENCARGO Y PÓLIZA CON LA IA ──────────────────────────────────────────
+const aBase64 = f => new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result.split(",")[1]);fr.readAsDataURL(f);});
+const leerEncargoPDF = async (archivo, onTokens) => {
+  const b64 = await aBase64(archivo);
+  const encPrompt = `Extrae del documento todos los campos y devuelve SOLO este JSON (sin markdown):
+{
+  "compania": "nombre de la compania aseguradora",
+  "numReferencia": "numero de siniestro o referencia",
+  "numPoliza": "numero de poliza",
+  "ramo": "ramo del seguro",
+  "garantia": "coberturas afectadas separadas por coma. Usa nombres comerciales: Atmosféricos, Daños por agua, Incendio, Robo, Daños eléctricos, RC Explotación, RC Locatario",
+  "fechaEncargo": "fecha del encargo dd/mm/aaaa",
+  "fechaSiniestro": "fecha de ocurrencia dd/mm/aaaa",
+  "numExpInterno": "numero de expediente interno",
+  "lugarIntervencion": "direccion completa con numero municipio y codigo postal",
+  "provincia": "provincia solo el nombre",
+  "municipio": "municipio",
+  "asegurado": "nombre completo del asegurado o tomador",
+  "nifAsegurado": "NIF o CIF del asegurado",
+  "causa": "causa del siniestro",
+  "descripcionSiniestro": "descripcion completa del siniestro",
+  "codigoPostal": "codigo postal del lugar de intervencion (5 digitos)",
+  "capitalContinente": "capital asegurado del CONTINENTE EDIFICIO u OBRAS DE REFORMA en euros solo el numero. Busca en tabla de garantias o capitales asegurados. Si no aparece pon 0",
+  "capitalContenido": "capital asegurado del CONTENIDO MOBILIARIO o MERCANCIAS en euros solo el numero. Si no aparece pon 0",
+  "franquicia": "franquicia general en euros solo el numero. Si no hay pon 0",
+  "fechaEfecto": "fecha de efecto o inicio de la poliza en formato dd/mm/aaaa. En encargos AXA aparece como Fecha de efecto en la seccion Poliza al final del documento. Ejemplo: 30/06/2021",
+  "tipoEncargo": "INSTANT_PAYMENT si el tipo contiene Instant Payment, PERITACION para cualquier otro tipo",
+  "coberturaInferida": "si cobertura afectada vacia deduce de causa: Viento/Pedrisco/Lluvia/Nieve=Atmosféricos Agua/Filtracion=Daños por agua Incendio=Incendio Robo=Robo Electrico=Daños eléctricos sino vacio"
+}` + instruccionOrigenes(CAMPOS_ORIGEN_ENCARGO);
+  const raw = await callClaude(
+    "Eres un extractor experto de documentos periciales y de seguros espanoles. Responde SOLO con JSON valido sin markdown.",
+    [{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64}},
+     {type:"text",text:encPrompt}],
+    onTokens, 4000, "encargo").catch(()=>"{}");
+  return raw;
+};
+const leerPolizaPDF = async (archivo, garantia, onTokens) => {
+  const pb64 = await aBase64(archivo);
+  const cobEnc = (garantia||"").toUpperCase();
+  const polPrompt = "Eres un perito de seguros experto en polizas AXA y similares. Analiza esta poliza y extrae los capitales correctos para el siniestro.\n\nCOBERTURA AFECTADA: " + cobEnc + "\n\nINSTRUCCIONES CRITICAS:\n- La poliza puede tener MULTIPLES valores para el continente (Edificio, Edificio primer riesgo, Obras de reforma...)\n- Para DAGUA, RGEXT, INCEN: usa EDIFICIO PRIMER RIESGO si existe con valor>0. Si no, usa OBRAS DE REFORMA.\n- Para RCEXP, RCLOC: usa el capital de RC, no el de continente.\n- NUNCA sumes los valores, elige UNO solo el mas relevante.\n- Para contenido: usa el capital principal de Mobiliario y maquinaria, NO sublimites.\n- Para 'descripciones': copia el texto EXACTO y literal tal como aparece en la poliza, palabra por palabra, sin resumir ni parafrasear, separando SIEMPRE continente y contenido. Si esa garantia NO tiene cobertura para el continente o para el contenido, copia el texto EXACTO de la clausula de exclusion o \"no cubre\"/\"queda excluido\" tal cual figura en la poliza (no lo inventes ni lo resumas).\n\nDevuelve SOLO este JSON sin markdown:\n{\n  \"capitalContinente\": \"numero en euros sin simbolo. Capital del continente mas relevante para " + cobEnc + ". Si no existe 0\",\n  \"tipoContinente\": \"tipo elegido: Edificio primer riesgo / Obras de reforma / Edificio\",\n  \"capitalContenido\": \"numero en euros. Capital principal mobiliario o contenido. Si no existe 0\",\n  \"franquicia\": \"numero en euros. Franquicia general. Si no hay 0\",\n  \"franquicias\": {\n    \"INCEN\": \"franquicia de la cobertura incendio en euros, solo numero. Si no tiene 0\",\n    \"DAGUA\": \"franquicia danos por agua en euros\",\n    \"RGEXT\": \"franquicia riesgos extensivos en euros\",\n    \"ROBO\": \"franquicia robo en euros\",\n    \"DELEC\": \"franquicia danos electricos en euros\",\n    \"RCEXP\": \"franquicia responsabilidad civil explotacion en euros\",\n    \"RCLOC\": \"franquicia responsabilidad civil locatario en euros\"\n  },\n  \"valorNuevoContinente\": true si el continente se asegura a valor de reposicion a nuevo false si no,\n  \"valorNuevoContenido\": true si el contenido se asegura a valor de reposicion a nuevo false si no,\n  \"depreciacionPoliza\": \"porcentaje de depreciacion que la poliza aplica a los bienes en la valoracion, solo numero. Si no aparece 0\",\n  \"garantiasActivas\": \"coberturas contratadas separadas por coma\",\n  \"condicionesEspeciales\": \"resumen breve de condiciones relevantes para la peritacion\",\n  \"primerRiesgo\": true si el capital continente elegido es a primer riesgo false si es valor total,\n  \"fechaEfecto\": \"fecha de efecto de la poliza en formato dd/mm/aaaa. Busca en primera pagina o datos del contrato. Ejemplo: 30/06/2021\",\n  \"productoContratado\": \"nombre comercial del producto o modalidad contratada, ej: Multirriesgo Empresa, Hogar Plus, Comercios\",\n  \"todosCapitalesContinente\": \"lista de TODOS los valores de continente: Edificio:0 / Edificio PR:6000 / Obras reforma:1388139\",\n  \"umbralLluvia\": \"litros/m2/hora minimos lluvia segun poliza ej 40\",\n  \"umbralViento\": \"kmh minimos viento segun poliza ej 80\",\n  \"tipoVivienda\": \"tipo de vivienda del apartado descripcion de la vivienda asegurada, ej: Piso, Chalet, Unifamiliar aislada. Vacio si no aparece\",\n  \"usoVivienda\": \"uso de la vivienda del apartado descripcion, ej: Habitual, Segunda residencia, Arrendamiento. Vacio si no aparece\",\n  \"ubicacionVivienda\": \"direccion o ubicacion exacta del riesgo del apartado descripcion de la vivienda asegurada. Vacio si no aparece\",\n  \"calidadPóliza\": \"calidad de los acabados si aparece en la poliza: Básica, Media o Alta. Vacio si no aparece\",\n  \"descripciones\": {\n    \"INCEN\": {\"continente\":\"texto EXACTO y literal de la poliza sobre cobertura de incendio en el CONTINENTE/edificio, o el texto EXACTO de exclusion/no cubre si no la tiene\",\"contenido\":\"texto EXACTO y literal de la poliza sobre cobertura de incendio en el CONTENIDO/mobiliario, o el texto EXACTO de exclusion/no cubre si no la tiene\"},\n    \"DAGUA\": {\"continente\":\"idem para danos por agua, continente\",\"contenido\":\"idem para danos por agua, contenido\"},\n    \"RCEXP\": {\"continente\":\"idem para RC explotacion, continente\",\"contenido\":\"idem para RC explotacion, contenido\"},\n    \"RGEXT\": {\"continente\":\"idem para riesgos extensivos, continente\",\"contenido\":\"idem para riesgos extensivos, contenido\"},\n    \"ROBO\": {\"continente\":\"idem para robo, continente\",\"contenido\":\"idem para robo, contenido\"},\n    \"DELEC\": {\"continente\":\"idem para danos electricos, continente\",\"contenido\":\"idem para danos electricos, contenido\"},\n    \"RCLOC\": {\"continente\":\"idem para RC locatario, continente\",\"contenido\":\"idem para RC locatario, contenido\"}\n  }\n}" + instruccionOrigenes(CAMPOS_ORIGEN_POLIZA);
+  // 8500 tokens: el JSON de la poliza incluye el texto literal de cada
+  // cobertura ("descripciones"), que es largo. Con un limite mas ajustado la
+  // respuesta se cortaba a medias, el JSON quedaba invalido y se descartaban
+  // TODOS los datos de la poliza en silencio.
+  const praw = await callClaude(
+    "Eres un extractor experto de polizas de seguro empresariales espanolas, especialmente AXA Multirriesgo Empresa. Responde SOLO con JSON valido sin markdown.",
+    [{type:"document",source:{type:"base64",media_type:"application/pdf",data:pb64}},
+     {type:"text",text:polPrompt}],
+    onTokens, 8500, "poliza"
+  ).catch(()=>"{}");
+  return praw;
+};
+
 // ─── UPLOAD ENCARGO ───────────────────────────────────────────────────────────
 const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
   // Se empieza en el panel de documentos; la pantalla anterior ("upload") sigue
@@ -1524,8 +1589,6 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
   // genMsg en Sec3 (caja con icono, color según tipo, botón de cerrar).
   const [alertMsg,setAlertMsg] = useState(null); // {tipo:"error"|"warning", texto}
 
-  const toB64 = f => new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result.split(",")[1]);fr.readAsDataURL(f);});
-
   const handlePolFile = async f => { setPolLoading(true); await new Promise(r=>setTimeout(r,300)); setPolFile(f); setPolLoading(false); };
 
   const processAll = async () => {
@@ -1537,37 +1600,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     const inicioMedicion = new Date().toISOString(); // piloto: el reloj del informe arranca aquí
     setStep("extracting");
     setMsg("encargo");
-    const b64 = await toB64(encFile);
-    const encPrompt = `Extrae del documento todos los campos y devuelve SOLO este JSON (sin markdown):
-{
-  "compania": "nombre de la compania aseguradora",
-  "numReferencia": "numero de siniestro o referencia",
-  "numPoliza": "numero de poliza",
-  "ramo": "ramo del seguro",
-  "garantia": "coberturas afectadas separadas por coma. Usa nombres comerciales: Atmosféricos, Daños por agua, Incendio, Robo, Daños eléctricos, RC Explotación, RC Locatario",
-  "fechaEncargo": "fecha del encargo dd/mm/aaaa",
-  "fechaSiniestro": "fecha de ocurrencia dd/mm/aaaa",
-  "numExpInterno": "numero de expediente interno",
-  "lugarIntervencion": "direccion completa con numero municipio y codigo postal",
-  "provincia": "provincia solo el nombre",
-  "municipio": "municipio",
-  "asegurado": "nombre completo del asegurado o tomador",
-  "nifAsegurado": "NIF o CIF del asegurado",
-  "causa": "causa del siniestro",
-  "descripcionSiniestro": "descripcion completa del siniestro",
-  "codigoPostal": "codigo postal del lugar de intervencion (5 digitos)",
-  "capitalContinente": "capital asegurado del CONTINENTE EDIFICIO u OBRAS DE REFORMA en euros solo el numero. Busca en tabla de garantias o capitales asegurados. Si no aparece pon 0",
-  "capitalContenido": "capital asegurado del CONTENIDO MOBILIARIO o MERCANCIAS en euros solo el numero. Si no aparece pon 0",
-  "franquicia": "franquicia general en euros solo el numero. Si no hay pon 0",
-  "fechaEfecto": "fecha de efecto o inicio de la poliza en formato dd/mm/aaaa. En encargos AXA aparece como Fecha de efecto en la seccion Poliza al final del documento. Ejemplo: 30/06/2021",
-  "tipoEncargo": "INSTANT_PAYMENT si el tipo contiene Instant Payment, PERITACION para cualquier otro tipo",
-  "coberturaInferida": "si cobertura afectada vacia deduce de causa: Viento/Pedrisco/Lluvia/Nieve=Atmosféricos Agua/Filtracion=Daños por agua Incendio=Incendio Robo=Robo Electrico=Daños eléctricos sino vacio"
-}` + instruccionOrigenes(CAMPOS_ORIGEN_ENCARGO);
-    const raw = await callClaude(
-      "Eres un extractor experto de documentos periciales y de seguros espanoles. Responde SOLO con JSON valido sin markdown.",
-      [{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64}},
-       {type:"text",text:encPrompt}],
-      onTokens, 4000, "encargo").catch(()=>"{}");
+    const raw = await leerEncargoPDF(encFile, onTokens);
     const rawParsed = parseConOrigenes(raw);
     // Check for API error response
     if(rawParsed?._apiError) {
@@ -1591,19 +1624,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
       setAlertMsg({tipo:"warning", texto:`La póliza (${(polFile.size/1024/1024).toFixed(1)} MB) supera el límite de 14 MB y no se ha podido leer. El encargo sí se ha leído: podrás continuar e introducir a mano los capitales y la descripción de la cobertura.`});
     } else if(polFile){
       setMsg("poliza");
-      const pb64 = await toB64(polFile);
-      const cobEnc = (enc.garantia||"").toUpperCase();
-      const polPrompt = "Eres un perito de seguros experto en polizas AXA y similares. Analiza esta poliza y extrae los capitales correctos para el siniestro.\n\nCOBERTURA AFECTADA: " + cobEnc + "\n\nINSTRUCCIONES CRITICAS:\n- La poliza puede tener MULTIPLES valores para el continente (Edificio, Edificio primer riesgo, Obras de reforma...)\n- Para DAGUA, RGEXT, INCEN: usa EDIFICIO PRIMER RIESGO si existe con valor>0. Si no, usa OBRAS DE REFORMA.\n- Para RCEXP, RCLOC: usa el capital de RC, no el de continente.\n- NUNCA sumes los valores, elige UNO solo el mas relevante.\n- Para contenido: usa el capital principal de Mobiliario y maquinaria, NO sublimites.\n- Para 'descripciones': copia el texto EXACTO y literal tal como aparece en la poliza, palabra por palabra, sin resumir ni parafrasear, separando SIEMPRE continente y contenido. Si esa garantia NO tiene cobertura para el continente o para el contenido, copia el texto EXACTO de la clausula de exclusion o \"no cubre\"/\"queda excluido\" tal cual figura en la poliza (no lo inventes ni lo resumas).\n\nDevuelve SOLO este JSON sin markdown:\n{\n  \"capitalContinente\": \"numero en euros sin simbolo. Capital del continente mas relevante para " + cobEnc + ". Si no existe 0\",\n  \"tipoContinente\": \"tipo elegido: Edificio primer riesgo / Obras de reforma / Edificio\",\n  \"capitalContenido\": \"numero en euros. Capital principal mobiliario o contenido. Si no existe 0\",\n  \"franquicia\": \"numero en euros. Franquicia general. Si no hay 0\",\n  \"franquicias\": {\n    \"INCEN\": \"franquicia de la cobertura incendio en euros, solo numero. Si no tiene 0\",\n    \"DAGUA\": \"franquicia danos por agua en euros\",\n    \"RGEXT\": \"franquicia riesgos extensivos en euros\",\n    \"ROBO\": \"franquicia robo en euros\",\n    \"DELEC\": \"franquicia danos electricos en euros\",\n    \"RCEXP\": \"franquicia responsabilidad civil explotacion en euros\",\n    \"RCLOC\": \"franquicia responsabilidad civil locatario en euros\"\n  },\n  \"valorNuevoContinente\": true si el continente se asegura a valor de reposicion a nuevo false si no,\n  \"valorNuevoContenido\": true si el contenido se asegura a valor de reposicion a nuevo false si no,\n  \"depreciacionPoliza\": \"porcentaje de depreciacion que la poliza aplica a los bienes en la valoracion, solo numero. Si no aparece 0\",\n  \"garantiasActivas\": \"coberturas contratadas separadas por coma\",\n  \"condicionesEspeciales\": \"resumen breve de condiciones relevantes para la peritacion\",\n  \"primerRiesgo\": true si el capital continente elegido es a primer riesgo false si es valor total,\n  \"fechaEfecto\": \"fecha de efecto de la poliza en formato dd/mm/aaaa. Busca en primera pagina o datos del contrato. Ejemplo: 30/06/2021\",\n  \"productoContratado\": \"nombre comercial del producto o modalidad contratada, ej: Multirriesgo Empresa, Hogar Plus, Comercios\",\n  \"todosCapitalesContinente\": \"lista de TODOS los valores de continente: Edificio:0 / Edificio PR:6000 / Obras reforma:1388139\",\n  \"umbralLluvia\": \"litros/m2/hora minimos lluvia segun poliza ej 40\",\n  \"umbralViento\": \"kmh minimos viento segun poliza ej 80\",\n  \"tipoVivienda\": \"tipo de vivienda del apartado descripcion de la vivienda asegurada, ej: Piso, Chalet, Unifamiliar aislada. Vacio si no aparece\",\n  \"usoVivienda\": \"uso de la vivienda del apartado descripcion, ej: Habitual, Segunda residencia, Arrendamiento. Vacio si no aparece\",\n  \"ubicacionVivienda\": \"direccion o ubicacion exacta del riesgo del apartado descripcion de la vivienda asegurada. Vacio si no aparece\",\n  \"calidadPóliza\": \"calidad de los acabados si aparece en la poliza: Básica, Media o Alta. Vacio si no aparece\",\n  \"descripciones\": {\n    \"INCEN\": {\"continente\":\"texto EXACTO y literal de la poliza sobre cobertura de incendio en el CONTINENTE/edificio, o el texto EXACTO de exclusion/no cubre si no la tiene\",\"contenido\":\"texto EXACTO y literal de la poliza sobre cobertura de incendio en el CONTENIDO/mobiliario, o el texto EXACTO de exclusion/no cubre si no la tiene\"},\n    \"DAGUA\": {\"continente\":\"idem para danos por agua, continente\",\"contenido\":\"idem para danos por agua, contenido\"},\n    \"RCEXP\": {\"continente\":\"idem para RC explotacion, continente\",\"contenido\":\"idem para RC explotacion, contenido\"},\n    \"RGEXT\": {\"continente\":\"idem para riesgos extensivos, continente\",\"contenido\":\"idem para riesgos extensivos, contenido\"},\n    \"ROBO\": {\"continente\":\"idem para robo, continente\",\"contenido\":\"idem para robo, contenido\"},\n    \"DELEC\": {\"continente\":\"idem para danos electricos, continente\",\"contenido\":\"idem para danos electricos, contenido\"},\n    \"RCLOC\": {\"continente\":\"idem para RC locatario, continente\",\"contenido\":\"idem para RC locatario, contenido\"}\n  }\n}" + instruccionOrigenes(CAMPOS_ORIGEN_POLIZA);
-      // 8500 tokens: el JSON de la poliza incluye el texto literal de cada
-      // cobertura ("descripciones"), que es largo. Con un limite mas ajustado la
-      // respuesta se cortaba a medias, el JSON quedaba invalido y se descartaban
-      // TODOS los datos de la poliza en silencio.
-      const praw = await callClaude(
-        "Eres un extractor experto de polizas de seguro empresariales espanolas, especialmente AXA Multirriesgo Empresa. Responde SOLO con JSON valido sin markdown.",
-        [{type:"document",source:{type:"base64",media_type:"application/pdf",data:pb64}},
-         {type:"text",text:polPrompt}],
-        onTokens, 8500, "poliza"
-      ).catch(()=>"{}");
+      const praw = await leerPolizaPDF(polFile, enc.garantia, onTokens);
       pol = parseConOrigenes(praw);
       // Si la poliza no se pudo leer, avisamos: antes fallaba sin decir nada y el
       // perito solo notaba que faltaban capitales y la descripcion de cobertura.
@@ -1615,76 +1636,8 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     }
 
     setMsg("datos");
-    // Poliza tiene prioridad sobre encargo
-    const bestCap = (a, b) => {
-      const vb = parseCap(b);
-      if(vb > 0) return String(vb);
-      const va = parseCap(a);
-      if(va > 0) return String(va);
-      return "";
-    };
-
-    const CAUSA_COB = {VIENTO:"Atmosféricos",PEDRISCO:"Atmosféricos",LLUVIA:"Atmosféricos",NIEVE:"Atmosféricos",ATMOSFER:"Atmosféricos",TEMPORAL:"Atmosféricos",AGUA:"Daños por agua",FILTRAC:"Daños por agua",INCENDIO:"Incendio",FUEGO:"Incendio",ROBO:"Robo",HURTO:"Robo",ELECTRIC:"Daños eléctricos",RAYO:"Daños eléctricos",RCEXP:"RC Explotación",RCLOC:"RC Locatario"};
-    const COD_NOMBRE = {"RGEXT":"Atmosféricos","DAGUA":"Daños por agua","INCEN":"Incendio","ROBO":"Robo","DELEC":"Daños eléctricos","RCEXP":"RC Explotación","RCLOC":"RC Locatario"};
-    const toNombreComercial = v => { const r = COD_NOMBRE[v?.toUpperCase?.()?.trim()] || v || ""; return r ? r.charAt(0).toUpperCase()+r.slice(1) : ""; };
-    const causaU = (enc.causa||"").toUpperCase();
-    const inferidaDeCausa = toNombreComercial(enc.coberturaInferida)||Object.entries(CAUSA_COB).find(([k])=>causaU.includes(k))?.[1]||"";
-    // Si hay póliza, buscar la garantía más relevante en las coberturas activas según la causa
-    let cobFinal2 = toNombreComercial(enc.garantia)||"";
-    if(pol.garantiasActivas && inferidaDeCausa) {
-      const garsPoliza = (pol.garantiasActivas||"").split(/[;, ]+/);
-      const inferidaU = inferidaDeCausa.toUpperCase();
-      const matchPoliza = garsPoliza.find(g=>toNombreComercial(g).toUpperCase()===inferidaU||g.toUpperCase().includes(inferidaU)||inferidaU.includes(g.toUpperCase()));
-      if(matchPoliza) cobFinal2 = toNombreComercial(matchPoliza)||matchPoliza;
-    }
-    if(!cobFinal2) cobFinal2 = inferidaDeCausa;
-    const ramoU = (enc.ramo||"").toUpperCase();
-    const esHogarEnc = ramoU.includes("HOGAR")||ramoU.includes("VIVIENDA");
-    // En pólizas de EMPRESA, estas causas se cubren bajo "Riesgos Extensivos".
-    const RGEXT_RE = /humo|choque|veh[ií]cul|aeronave|ondas?\s*s[oó]nic|s[oó]nic|vandal|tumultuar|huelga|derrame|escape|material\s*fundido|lluvia|viento|pedrisco|granizo|nieve|inundaci|impacto|desperfecto/;
-    const textoCausa = `${enc.causa||""} ${enc.descripcionSiniestro||""} ${enc.coberturaInferida||""}`.toLowerCase();
-    if(!esHogarEnc && RGEXT_RE.test(textoCausa)) cobFinal2 = "Riesgos Extensivos";
-    // Franquicia específica de la cobertura afectada (si la póliza la detalla)
-    const NOMBRE_COD = {"riesgos extensivos":"RGEXT","atmosféricos":"RGEXT","atmosfericos":"RGEXT","daños por agua":"DAGUA","danos por agua":"DAGUA","incendio":"INCEN","robo":"ROBO","daños eléctricos":"DELEC","danos electricos":"DELEC","rc explotación":"RCEXP","rc explotacion":"RCEXP","responsabilidad civil":"RCEXP","rc locatario":"RCLOC"};
-    const codGar = NOMBRE_COD[(cobFinal2||"").toLowerCase().trim()] || "";
-    const franquiciaFinal = (codGar && pol.franquicias && (codGar in pol.franquicias) && pol.franquicias[codGar]!=="")
-      ? parseCap(pol.franquicias[codGar])
-      : (parseCap(pol.franquicia||enc.franquicia)||0);
-    const capCPol = parseCap(pol.capitalContinente||enc.capitalContinente);
-    const normD = r => { const m=(r||"").match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); return m?m[1].padStart(2,"0")+"/"+m[2].padStart(2,"0")+"/"+m[3]:r||""; };
-    const bestCap2 = (a,b) => { const vb=parseCap(b); if(vb>0)return String(vb); const va=parseCap(a); if(va>0)return String(va); return ""; };
-    const propuesta = {...enc,
-      medicion:                 iniciarMedicion(inicioMedicion), // piloto: no es un campo revisable; no entra en trazaIA.propuesta
-      compania:                 normCompania(enc.compania),
-      capitalContinente:        esHogarEnc?(capCPol>0?String(capCPol):""):bestCap2(enc.capitalContinente,pol.capitalContinente),
-      capitalContenido:         bestCap2(enc.capitalContenido, pol.capitalContenido),
-      franquicia:               String(franquiciaFinal),
-      franquicias:              pol.franquicias||{},
-      valorNuevoContinente:     pol.valorNuevoContinente||false,
-      valorNuevoContenido:      pol.valorNuevoContenido||false,
-      depreciacionPoliza:       String(Math.min(100,Math.max(0,parseCap(pol.depreciacionPoliza)||0))),
-      garantia:                 cobFinal2,
-      garantiasActivas:         pol.garantiasActivas||enc.garantia||"",
-      condicionesEspeciales:    pol.condicionesEspeciales||"",
-      productoContratado:       pol.productoContratado||"",
-      codigoPostal:             enc.codigoPostal||"",
-      primerRiesgo:             !!pol.primerRiesgo,
-      tipoContinentePoliza:     pol.tipoContinente||"",
-      todosCapitalesContinente: esHogarEnc?"":(pol.todosCapitalesContinente||""),
-      tipoEncargo:              enc.tipoEncargo||"PERITACION",
-      // C-1: el encargo no dice cómo se va a intervenir; nunca se supone visita.
-      modalidadVisita:          modalidadInicial({tipoEncargo:enc.tipoEncargo||"PERITACION"}),
-      esHogar:                  esHogarEnc,
-      umbralLluvia:             pol.umbralLluvia||"",
-      umbralViento:             pol.umbralViento||"",
-      fechaEfecto:              normD(pol.fechaEfecto||enc.fechaEfecto||""),
-      descripciones:            pol.descripciones||{},
-      polizaAdjunta:            !!polFile,
-      tipoVivienda:             pol.tipoVivienda||"",
-      usoVivienda:              pol.usoVivienda||"",
-      ubicacionVivienda:        pol.ubicacionVivienda||"",
-      calidadPóliza:            pol.calidadPóliza||"",
-    };
+    const propuesta = {...combinarEncargo({enc, pol, hayPoliza:!!polFile}),
+      medicion: iniciarMedicion(inicioMedicion)}; // piloto: no es un campo revisable; no entra en trazaIA.propuesta
     // I-10: se conserva lo que propuso la IA, antes de cualquier corrección,
     // para poder compararlo después con lo que deja el perito.
     const [huellaEnc, huellaPol] = await Promise.all([huellaDocumento(encFile, sha256Hex), huellaDocumento(polFile, sha256Hex)]);
@@ -1695,8 +1648,13 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
       documentos: {encargo: huellaEnc, poliza: huellaPol},
       encargoIA: rawParsed, polizaIA: pol, propuesta, campos: CAMPOS_ENCARGO,
     }), ...datosDelPanel(panel,propuesta)});
-    setStep("review");
+    // Desde el panel se va directo a generar: lo leído se revisa dentro del informe.
+    setStep(inicio==="panel"?"generar":"review");
   };
+  useEffect(()=>{
+    if(step==="generar") onDone({...data,generado:{aviso:alertMsg?.texto||""}}, archivosParaAnexos(panel));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[step]);
 
   const s = f => v => setData(p=>({...p,[f]:v}));
 
@@ -1736,7 +1694,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     </div>
   );
 
-  if(step==="extracting") {
+  if(step==="extracting"||step==="generar") {
     const fases = [["encargo","Leer el encargo"],...(polFile?[["poliza","Leer la póliza"]]:[]),["datos","Preparar los datos"]];
     const en = fases.findIndex(([id])=>id===msg);
     return (
@@ -1888,9 +1846,11 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
         {done&&<span style={{fontSize:13,color:C.green,display:"flex",alignItems:"center",gap:4}}><Check size={11}/>Completado</span>}
       </div>
       {children}
+      {Extras({sec:+n})}
     </div>
   );
 
+  const Extras = ({sec}) => extrasDe(enc,sec).map(x=><p key={x.id} style={{fontSize:15,color:C.ink,lineHeight:1.8,whiteSpace:"pre-wrap",marginTop:10}}>{x.nombre&&<b>{x.nombre}: </b>}{limpiarMarkdown(x.valor)}</p>);
   const Empty = ({msg}) => <div style={{fontSize:14,color:C.border,fontStyle:"italic",padding:"12px 0"}}>{msg}</div>;
 
   return (
@@ -1920,6 +1880,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
           <InfoRow label="Asegurado" val={enc.asegurado}/>
           {(()=>{ const p = peritoDesdePerfil(perfil); return <InfoRow label="Perito" val={p.nombre?(p.nombre+(p.telefono?" · "+p.telefono:"")):"Se indica al exportar"}/>; })()}
         </div>
+        {Extras({sec:0})}
         <div style={{marginTop:14,padding:11,background:C.bg,borderRadius:7,fontSize:13,color:C.muted,lineHeight:1.7,fontStyle:"italic"}}>
           Este informe ha sido emitido a tenor del siniestro declarado en el riesgo asegurado. El que suscribe manifiesta bajo promesa de decir verdad que ha actuado con la mayor objetividad posible.
         </div>
@@ -2209,18 +2170,10 @@ const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
     setCatLoad(false);
     if(!r || (!r.ok && !r.imagen)){ setCatErr(r?.error||"No se pudieron obtener datos del Catastro."); return; }
     const finca = r.direccionCatastral?` (${r.direccionCatastral})`:"";
-    const patch = {};
-    if(r.ok){
-      if(r.refCatastral) patch.refCatastral = r.refCatastral;
-      if(r.superficie) patch.superficieConstruida = String(r.superficie);
-      if(r.anoConstruccion) patch.anoConstruccion = String(r.anoConstruccion);
-      if(r.uso) patch.usoCatastral = r.uso;
-    }
+    const patch = datosDeCatastro(r);
     // Al volver de la consulta se escribe sobre lo más reciente, no sobre lo que había al pulsar.
     if(Object.keys(patch).length) onPatch(s1=>({...s1,...patch}));
-    if(!r.ok) setCatErr(r.error||"No se encontraron datos catastrales para esta dirección.");
-    else if(r.aviso) setCatErr(r.aviso);
-    else if(r.varias) setCatErr(`El Catastro devuelve ${r.unidades} inmuebles en esta parcela. No he rellenado superficie ni año: escribe en «Referencia Catastral» la de 20 caracteres del inmueble asegurado y vuelve a consultar.`);
+    setCatErr(avisoDeCatastro(r));
     if(r.imagen && onAutoAnexo){
       try { await onAutoAnexo("catastro", r.imagen, `catastro-${(r.refCatastral||enc.numReferencia||'captura')}.png`, "Documento"); if(r.ok) setCatOk(`Datos y mapa del Catastro añadidos${finca}.`); }
       catch(e){ setCatErr(prev=>[prev,"No se pudo adjuntar la captura a Anexos: "+e.message].filter(Boolean).join(' · ')); }
@@ -2229,25 +2182,7 @@ const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
 
   // Auto-fill from póliza extraction on mount
   useEffect(()=>{
-    const normTipo = raw => {
-      if(!raw) return "";
-      const r = raw.toLowerCase();
-      if(r.includes("hotel")||r.includes("apart-hotel")||r.includes("aparthotel")) return "Hotel / Apart-hotel";
-      if(r.includes("hostal")||r.includes("pensión")||r.includes("pension")) return "Hostal / Pensión";
-      if(r.includes("local comercial")||r.includes("local")) return "Local comercial";
-      if(r.includes("oficin")) return "Oficinas";
-      if(r.includes("comunidad")) return "Comunidad de propietarios";
-      if(r.includes("industria")||r.includes("nave")||r.includes("almac")) return "Industria / Nave";
-      if(r.includes("restaurante")||r.includes("bar")||r.includes("cafet")) return "Restaurante / Bar";
-      if(r.includes("unifamiliar")||r.includes("chalet")||r.includes("casa aislada")||r.includes("adosado")) return "Vivienda unifamiliar";
-      if(r.includes("piso")||r.includes("apartamento")||r.includes("ático")||r.includes("atico")||r.includes("vivienda")) return "Piso / Apartamento";
-      return "Otro";
-    };
-    const upd = {};
-    if(!data.tipoRiesgo && enc.tipoVivienda){ const n=normTipo(enc.tipoVivienda); if(n) upd.tipoRiesgo = n; }
-    if(!data.usoVivienda && enc.usoVivienda) upd.usoVivienda = enc.usoVivienda;
-    if(!data.ubicacion && enc.ubicacionVivienda) upd.ubicacion = enc.ubicacionVivienda;
-    if(!data.calidad && enc.calidadPóliza) upd.calidad = enc.calidadPóliza;
+    const upd = rellenoRiesgo(data, enc);
     if(Object.keys(upd).length > 0) onChange({...data,...upd});
     // Depende de los campos de origen de la póliza: si la extracción llega
     // después del primer render, el auto-relleno se dispara igualmente. Las
@@ -2555,15 +2490,7 @@ const Sec2 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
     const d = await fetchMeteo(enc).catch(()=>({ok:false,error:"Error de conexión con el servicio meteorológico."}));
     if(!d || !d.ok){ setMeteoErr(d?.error||"No se pudieron obtener datos meteorológicos."); setMeteoLoad(false); return; }
     // Redacción pericial del párrafo a partir de los datos medidos
-    const texto = await callClaude(
-      "Perito de seguros. Redacta en tercera persona, estilo pericial, conciso, un único párrafo. Sin título de apartado.",
-      `Redacta un párrafo pericial sobre las condiciones meteorológicas registradas el día del siniestro, citando la estación automática oficial y comparando con los umbrales de la póliza cuando existan.
-${datosParaRedactar(d, enc)}
-Menciona la fuente al final sin usar siglas ni acrónimos técnicos.
-
-${reglasRedaccionIA(enc)}`,
-      onTokens, 1500, "sec2_meteo"
-    ).catch(()=>null);
+    const texto = await pedirIA(peticionMeteo(d, enc), onTokens).catch(()=>null);
     // E1: los datos medidos se guardan igualmente; el párrafo, solo si la IA respondió bien.
     const errTexto = mensajeErrorIA(texto);
     onPatch(s2=>({...s2, meteo:{...d, texto:errTexto?"":texto}}));
@@ -2805,7 +2732,7 @@ const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,
   const clampNum = (v,min,max) => { const n=+v; if(!isFinite(n)) return min; return Math.min(max,Math.max(min,n)); };
   const P_LIMITS = {uds:[0,Infinity], p:[0,Infinity], iva:[0,100], pctDepr:[0,100]};
   const clampField = (f,v) => P_LIMITS[f]?clampNum(v,P_LIMITS[f][0],P_LIMITS[f][1]):v;
-  const sanP = p => ({...p, uds:clampNum(p.uds,0,Infinity), p:clampNum(p.p,0,Infinity), iva:clampNum(p.iva??0,0,100), pctDepr:clampNum(p.pctDepr,0,100)});
+  const sanP = sanearPartida;
   const updP = (i,f,v) => onChange({...data,partidas:partidas.map((p,idx)=>idx===i?{...p,[f]:clampField(f,v)}:p)});
   const delP = i => onChange({...data,partidas:partidas.filter((_,idx)=>idx!==i)});
   const addRow = garantia => onChange({...data,partidas:[...partidas,{id:Date.now()+Math.random(),oficio:"",desc:"",uds:1,p:0,ivaOn:false,iva:0,depr:false,pctDepr:0,perceptor:"Asegurado",garantia:garantia||"continente",cobertura:true}]});
@@ -2828,20 +2755,14 @@ const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,
   const perceptorOpciones = ["Asegurado",...(data.hayPerjudicados?perjudicados.map(p=>p.nombre).filter(Boolean):[]),"Reparador"];
   // Auto-activar regla proporcional cuando se detecta infraseguro (editable después)
   useEffect(()=>{
-    const patch={};
-    if(data.reglaContinente===undefined && reglas.infraCont>0) patch.reglaContinente=true;
-    if(data.reglaContenido===undefined && reglas.infraContenido>0) patch.reglaContenido=true;
+    const patch = rellenoReglas(data, enc, s1);
     if(Object.keys(patch).length) onChange({...data,...patch});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[reglas.infraCont,reglas.infraContenido]);
 
   // Auto-rellenar concepto de garantía y franquicia desde encargo/póliza (editable después)
   useEffect(()=>{
-    const patch={};
-    if(!data.conceptoGarantia && (enc?.garantia||enc?.causa))
-      patch.conceptoGarantia = enc.garantia||enc.causa;
-    if(!data.franquiciaVal && enc?.franquicia)
-      patch.franquiciaVal = enc.franquicia;
+    const patch = rellenoGarantia(data, enc||{});
     if(Object.keys(patch).length) onChange({...data,...patch});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[enc?.garantia,enc?.causa,enc?.franquicia]);
@@ -2874,44 +2795,13 @@ ${reglasRedaccionIA(enc)}`,
     if(!desc){ setGenMsg({tipo:"aviso",texto:"Escribe primero la descripción de los daños: la tabla se genera a partir de ese texto."}); return; }
     setGenLoad(true); setGenMsg(null);
     const huellaAntes = huellaTabla(data.partidas); // P-28
-    const baremoCtx = BAREMO.map(b=>`${b.oficio}|${b.desc}|${b.u}|${b.indirecto?'8% del total':fmt(b.p)+'€'}|daño:${b.dano}|cond:${b.cond}`).join('\n');
-    const raw = await callClaude(
-      "Perito de seguros. SOLO JSON válido, sin markdown.",
-      `Selecciona del baremo SOLO las partidas necesarias para reparar los daños descritos. Usa las columnas "daño" (tipo de daño cubierto) y "cond" (condición de activación) para decidir qué partidas aplican. Estima cantidades (uds) razonables.
-DAÑOS: ${desc}
-CAUSA: ${enc.causa||""} | RIESGO: ${enc.lugarIntervencion||""}
-
-BAREMO (oficio|partida|unidad|precio|daño|condición):
-${baremoCtx}
-
-Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y su oficio:
-{"partidas":[{"oficio":"","desc":"","uds":1,"garantia":"continente","cobertura":true}]}`,
-      // 4000 tokens: con el límite anterior una tabla larga se cortaba a medias
-      // y el JSON quedaba invalido, así que no aparecía ninguna partida.
-      onTokens, 4000, "sec3_baremo"
-    ).catch(()=>'{"partidas":[]}');
+    const pet = peticionBaremo(desc, enc);
+    const raw = await callClaude(pet.system, pet.contenido, onTokens, pet.maxTok, pet.seccion).catch(()=>'{"partidas":[]}');
     const j = parseJSON(raw);
     const err = iaError(j);
     if(err){ setGenLoad(false); setGenMsg({tipo:"error",texto:err}); return; }
     if(j.partidas?.length>0){
-      // Merge desde el BAREMO (precio, unidad, oficio) buscando por el texto de la partida
-      let sinPrecio = 0;
-      const rows = j.partidas.map(p=>{
-        const ref = matchBaremo(p.desc);
-        if(!ref) sinPrecio++;
-        const garantia = p.garantia==="contenido"?"contenido":"continente";
-        return {
-          id:Date.now()+Math.random(),
-          oficio: ref?ref.oficio:(p.oficio||""),
-          desc: ref?ref.desc:p.desc,
-          uds: p.uds||1,
-          p: ref?(ref.indirecto?0:ref.p):(p.p||0),
-          indirecto: ref?!!ref.indirecto:false,
-          u: ref?ref.u:"",
-          ivaOn:false, iva:0, depr:false, pctDepr:0,
-          perceptor:"Asegurado", garantia, cobertura:true,
-        };
-      });
+      const {partidas:rows, sinPrecio} = partidasDeBaremo(j);
       const aplicada = setLateTablaIA(rows.map(sanP), "baremo", [], huellaAntes);
       setGenMsg(mensajeTrasTablaIA({aplicada, tipo:"baremo", mensajeNormal: sinPrecio>0
         ? {tipo:"aviso",texto:`Tabla generada. ${sinPrecio} ${sinPrecio===1?"partida no está":"partidas no están"} en el baremo: revisa su precio, se ${sinPrecio===1?"ha añadido":"han añadido"} a 0 €.`}
@@ -2926,7 +2816,6 @@ Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y s
   const extractFromFacturas = async () => {
     if(!facturas.length) return;
     setGenLoad(true); setGenMsg(null);
-    const toB64 = f=>new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result.split(',')[1]);fr.readAsDataURL(f);});
     let all=[];
     let hadError=false;
     let tooBig=[];
@@ -2942,20 +2831,15 @@ Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y s
         catch(e){ console.error('No se pudo descargar la factura:', fac.name, e); hadError=true; continue; }
       }
       if(blob.size>PDF_IA_MAX_SIZE){ tooBig.push(fac.name); continue; }
-      const b64 = await toB64(blob);
-      const raw = await callClaude(
-        "Extractor de facturas/presupuestos. SOLO JSON válido.",
-        [{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64}},
-         {type:"text",text:`Extrae todas las líneas de esta factura o presupuesto. Devuelve SOLO:
-{"partidas":[{"oficio":"","desc":"descripción","uds":1,"p":0.00,"iva":21,"perceptor":"Asegurado","cobertura":true}]}`}],
-        onTokens, 2000, "sec3_facturas"
-      ).catch(()=>'{"partidas":[]}');
+      const b64 = await aBase64(blob);
+      const pet = peticionFactura(b64);
+      const raw = await callClaude(pet.system, pet.contenido, onTokens, pet.maxTok, pet.seccion).catch(()=>'{"partidas":[]}');
       const j = parseJSON(raw);
       if(iaError(j)) hadError=true;
       else {
         leidas.push(fac);
         // La depreciación nunca se aplica automáticamente: el perito la marca a mano en la tabla.
-        if(j.partidas?.length>0) all=[...all,...j.partidas.map(p=>({...p,id:Date.now()+Math.random(),ivaOn:(+p.iva||0)>0,depr:false,pctDepr:0}))];
+        all=[...all,...partidasDeFactura(j)];
       }
     }
     const tooBigMsg = tooBig.length?`${tooBig.join(', ')}: ${tooBig.length===1?'supera':'superan'} el límite de 14 MB por archivo y no se ${tooBig.length===1?'ha':'han'} podido leer.`:'';
@@ -3431,49 +3315,7 @@ const Sec4 = ({data,onChange,enc,s1,s3,anexos,onTokens,onNext,onPrev,onSave,scro
   // completo el resultado del anterior — solo sobrevivía el último. Era la causa
   // de que "Descripción de la Cobertura" pareciera no autorrellenarse nunca.
   useEffect(()=>{
-    const patch = {};
-
-    // Descripción de cobertura: copia el texto EXACTO de la cobertura afectada.
-    // Mapea el nombre comercial al código de la póliza (RGEXT, etc.). La
-    // comparación ignora tildes y mayúsculas ("Daños por agua" = "DANOS POR AGUA").
-    if(!data.descripcionCobertura&&enc.descripciones){
-      const COD = {"riesgos extensivos":"RGEXT","atmosfericos":"RGEXT","danos por agua":"DAGUA","incendio":"INCEN","robo":"ROBO","danos electricos":"DELEC","rc explotacion":"RCEXP","responsabilidad civil":"RCEXP","rc locatario":"RCLOC"};
-      const claves = Object.keys(enc.descripciones);
-      const gars = (enc.garantia||enc.causa||"").split(/[;,]+/).map(g=>g.trim()).filter(Boolean);
-      const desc = gars.map(g=>{
-        const gn = norm(g);
-        const code = COD[gn];
-        // 1) por código de póliza · 2) por nombre literal · 3) por coincidencia parcial
-        const k = (code&&claves.find(x=>norm(x)===norm(code)))
-          || claves.find(x=>norm(x)===gn)
-          || claves.find(x=>gn&&(norm(x).includes(gn)||gn.includes(norm(x))));
-        const v = k?enc.descripciones[k]:null;
-        if(!v) return "";
-        if(typeof v==="string") return v.trim();
-        const partes = [];
-        if(v.continente&&v.continente.trim()) partes.push(`Continente: ${v.continente.trim()}`);
-        if(v.contenido&&v.contenido.trim()) partes.push(`Contenido: ${v.contenido.trim()}`);
-        return partes.join("\n");
-      }).filter(Boolean).join("\n\n");
-      if(desc) patch.descripcionCobertura = desc;
-    }
-
-    // Texto intro: se actualiza mientras el perito no lo haya personalizado.
-    if(!data.textoIntro||SEC4_INTROS.includes(data.textoIntro)){
-      const intro = sec4IntroAuto(modoVal, hayDocs);
-      if(intro!==data.textoIntro) patch.textoIntro = intro;
-    }
-
-    // Propuesta de indemnización: se mantiene actualizada mientras el perito
-    // no la edite a mano (textoIndemnEdited).
-    if(!data.textoIndemnEdited){
-      const propuesta = sec4IndemnAuto(s3,indemn);
-      // Un expediente antiguo guardó "2470,00 €": abrir la sección no lo
-      // reescribe solo por el formato de los millares. Si cambia algo de
-      // verdad (importe, perceptor, modo), sí se actualiza, como siempre.
-      if(!mismoTextoAutomatico(propuesta, data.textoIndemn)) patch.textoIndemn = propuesta;
-    }
-
+    const patch = rellenoCobertura(data, {enc, s3, anexos, indemn});
     if(Object.keys(patch).length) onChange({...data,...patch});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[enc?.garantia,enc?.causa,enc?.descripciones,modoVal,indemn,s3?.perceptorTipo,s3?.partidas,hayDocs]);
@@ -3973,6 +3815,8 @@ export const datosInforme = (cData, dniPerito='') => {
     desc4: textoLiteralParaInforme(s4.descripcionCobertura),
     indemnTexto: textoParaInforme(textoIndemnVigente(s4, s3, indemn)),
     indemn,
+    // Datos y textos que ha añadido el perito, al final de su apartado.
+    extras: [0,1,2,3,4].map(sec=>extrasDe(enc,sec).map(x=>`<p>${esc(x.nombre)?`<b>${esc(x.nombre)}:</b> `:''}${textoParaInforme(x.valor)}</p>`).join('')),
     lugarFirma: esc(enc.municipio||enc.lugarIntervencion)||'—',
     fechaFirma: new Date().toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'}),
     // E7: imágenes, que se reproducen; PDF y documentos sin archivo, que se citan.
@@ -4115,7 +3959,7 @@ ${D.logoImg?`<p style="margin:0 0 8pt">${D.logoImg}</p>`:''}<h1>INFORME PERICIAL
 <p><span class='field-label'>Lugar intervención (Provincia)</span><span class='field-value'>${escaparHTML(enc.lugarIntervencion||'')||'—'}</span></p>
 <p><span class='field-label'>Asegurado</span><span class='field-value'>${escaparHTML(enc.asegurado||'')||'—'}</span></p>
 <table><tr><td><span class='field-label'>Perito:</span><span class='field-value'>${D.perito}</span></td><td><span class='field-label'>Teléfono Perito:</span><span class='field-value'>${D.telPerito}</span></td></tr></table>
-<p class='intro'>${D.emision}</p>
+${D.extras[0]}<p class='intro'>${D.emision}</p>
 <p class='intro'>${D.comparecencia}</p>
 <p class='intro'>El que suscribe en cumplimiento del artículo 335.2 de la Ley 1/2000 de Enjuiciamiento Civil, manifiesta bajo promesa de decir verdad, que ha actuado y actuará con la mayor objetividad posible, tomando en consideración tanto lo que pueda favorecer como lo que sea susceptible de causar perjuicio a cualquiera de las partes.</p>
 <p class='intro'>La valoración económica sugerida, así como cualquier observación relativa a coberturas, exclusiones y/o responsabilidad del presente informe, queda supeditada en todo caso a criterio de la Compañía en base de la póliza suscrita.</p>
@@ -4143,11 +3987,11 @@ ${muestraCapitalesAsegurados(enc)?`<h3>Estudios de los capitales Asegurados:</h3
 <tr><td>VALOR PREEXISTENTE</td><td>${fmtPDF(reglas.vPreexContenido)} €</td></tr>
 <tr><td><b>INFRASEGURO</b></td><td><b>${fmtPDF(reglas.infraContenido)} %</b></td></tr></table>
 </div>
-`:''}${D.s1Extra?'<p>'+D.s1Extra+'</p>':''}
+`:''}${D.s1Extra?'<p>'+D.s1Extra+'</p>':''}${D.extras[1]}
 <h2>2. CAUSAS Y CIRCUNSTANCIAS</h2>
 <h3>2.1. Descripción del siniestro:</h3>
 ${D.s2Texto?`<p>${D.s2Texto}</p>`:''}
-${meteoHTML(s2.meteo, enc, '')}
+${meteoHTML(s2.meteo, enc, '')}${D.extras[2]}
 <h2>3. VALORACIÓN DE DAÑOS.</h2>
 <p>Evaluada con arreglo a los criterios que se establecen en las condiciones de la póliza, resumimos la tasación de daños:</p>
 ${w3Intro?`<p>${w3Intro}</p>`:''}
@@ -4161,7 +4005,7 @@ ${partidasCont2W.length>0?`<div class="no-split"><h3 style='text-align:left'>Da�
 <tr><td>Total Continente</td><td>${fmtPDF(totNuevoContW)} €</td><td>${fmtPDF(totRealContW)} €</td></tr>
 <tr><td>Total Contenido</td><td>${fmtPDF(totNuevoCont2W)} €</td><td>${fmtPDF(totRealCont2W)} €</td></tr>
 <tr class='subtotal'><td><b>Total estimación de daños</b></td><td><b>${fmtPDF(totNuevoContW+totNuevoCont2W)} €</b></td><td><b>${fmtPDF(totalDano)} €</b></td></tr></table>
-</div>`:''}
+</div>`:''}${D.extras[3]}
 <h2>4. ESTUDIO DE COBERTURA-INDEMNIZACIÓN.</h2>
 ${w4Desc?`<h3 style='text-align:left'>4.1 Cobertura</h3><p style='white-space:pre-wrap'>${w4Desc}</p>`:''}
 ${partidas.length>0?`<div class="no-split">
@@ -4171,7 +4015,7 @@ ${wGarRows}
 <tr class='subtotal'><td>Total</td><td>${fmtPDF(totalDano)} €</td><td></td><td></td><td>${fmtPDF(ajustado)} €</td><td>${fmtPDF(franq)} €</td><td>${fmtPDF(indemn)} €</td></tr>
 <tr><td>Franquicia</td><td></td><td></td><td></td><td></td><td></td><td>${fmtPDF(franq)} €</td></tr></table>
 </div>`:''}
-${w4Indemn?`<p style='white-space:pre-wrap'>${w4Indemn}</p>`:''}
+${w4Indemn?`<p style='white-space:pre-wrap'>${w4Indemn}</p>`:''}${D.extras[4]}
 <br/><br/>
 <div class="no-split">
 <p>Por nuestra parte damos por finalizada la intervención en el siniestro, quedando a su disposición ante cualquier aclaración que estimen oportuna.</p>
@@ -4373,7 +4217,7 @@ ${D.logoImg?`<p style="margin:0 0 8pt">${D.logoImg}</p>`:''}<h1>INFORME PERICIAL
 <div style="margin-bottom:6pt"><span class="fl">Lugar intervención (Provincia)</span><span class="fv">${escaparHTML(enc.lugarIntervencion||'')||'—'}</span></div>
 <div style="margin-bottom:6pt"><span class="fl">Asegurado</span><span class="fv">${escaparHTML(enc.asegurado||'')||'—'}</span></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Perito:</span><span class="fv">${D.perito}</span></div><div class="grid3-cell"><span class="fl">Teléfono Perito:</span><span class="fv">${D.telPerito}</span></div></div></div>
-<p class="intro">${D.emision}</p>
+${D.extras[0]}<p class="intro">${D.emision}</p>
 <p class="intro">${D.comparecencia}</p>
 <p class="intro">El que suscribe en cumplimiento del artículo 335.2 de la Ley 1/2000 de Enjuiciamiento Civil, manifiesta bajo promesa de decir verdad, que ha actuado y actuará con la mayor objetividad posible, tomando en consideración tanto lo que pueda favorecer como lo que sea susceptible de causar perjuicio a cualquiera de las partes.</p>
 <p class="intro">La valoración económica sugerida, así como cualquier observación relativa a coberturas, exclusiones y/o responsabilidad del presente informe, queda supeditada en todo caso a criterio de la Compañía en base de la póliza suscrita.</p>
@@ -4395,11 +4239,11 @@ ${muestraCapitalesAsegurados(enc)?`<h3>Estudios de los capitales Asegurados:</h3
 <p style="font-style:italic;font-size:8.5pt">1. La preexistencia ES ESTIMADA atendiendo a los criterios de objetividad pericial.</p>
 <table class="cap"><tr><th colspan="2">CONTENIDO</th></tr><tr><td>VALOR ASEGURADO</td><td><strong>${fmtPDF(capC2)} €</strong></td></tr><tr><td>VALOR PREEXISTENTE</td><td><strong>${fmtPDF(reglas.vPreexContenido)} €</strong></td></tr><tr><td><strong>INFRASEGURO</strong></td><td><strong>${fmtPDF(reglas.infraContenido)} %</strong></td></tr></table>
 </div>
-`:''}${D.s1Extra?`<p style="margin-top:10pt">${D.s1Extra}</p>`:''}
+`:''}${D.s1Extra?`<p style="margin-top:10pt">${D.s1Extra}</p>`:''}${D.extras[1]}
 <h2>2.&nbsp;&nbsp;&nbsp;CAUSAS Y CIRCUNSTANCIAS</h2>
 <h3>2.1. Descripción del siniestro:</h3>
 ${D.s2Texto?`<p>${D.s2Texto}</p>`:''}
-${meteoHTML(s2.meteo, enc, 'data')}
+${meteoHTML(s2.meteo, enc, 'data')}${D.extras[2]}
 <h2>3.&nbsp;&nbsp;&nbsp;VALORACIÓN DE DAÑOS.</h2>
 <p>Evaluada con arreglo a los criterios que se establecen en las condiciones de la póliza, resumimos la tasación de daños:</p>
 ${d3Intro?`<p>${d3Intro}</p>`:''}
@@ -4414,7 +4258,7 @@ ${partidasCont2D.length>0?`<div class="no-split"><h3 style="text-align:left">Da�
 <tr><td>Total Contenido</td><td style="text-align:right">${fmtPDF(totNuevoCont2D)} €</td><td style="text-align:right">${fmtPDF(totRealCont2D)} €</td></tr>
 <tr class="subtotal"><td>Total estimación de daños</td><td style="text-align:right">${fmtPDF(totNuevoContD+totNuevoCont2D)} €</td><td style="text-align:right">${fmtPDF(totalDano)} €</td></tr>
 </tbody></table>
-</div>`:''}
+</div>`:''}${D.extras[3]}
 <h2>4.&nbsp;&nbsp;&nbsp;ESTUDIO DE COBERTURA-INDEMNIZACIÓN.</h2>
 ${d4Desc?`<h3 style="text-align:left">4.1 Cobertura</h3><p style="white-space:pre-wrap">${d4Desc}</p>`:''}
 ${partidas.length>0?`<div class="no-split">
@@ -4424,7 +4268,7 @@ ${dGarRows}
 <tr class="subtotal"><td>Total</td><td style="text-align:right">${fmtPDF(totalDano)} €</td><td></td><td></td><td style="text-align:right">${fmtPDF(ajustado)} €</td><td style="text-align:right">${fmtPDF(fr)} €</td><td style="text-align:right">${fmtPDF(ind)} €</td></tr>
 <tr><td colspan="6">Franquicia</td><td style="text-align:right">${fmtPDF(fr)} €</td></tr></tbody></table>
 </div>`:''}
-${d4Indemn?`<p style="white-space:pre-wrap;margin-top:8pt">${d4Indemn}</p>`:''}
+${d4Indemn?`<p style="white-space:pre-wrap;margin-top:8pt">${d4Indemn}</p>`:''}${D.extras[4]}
 <br/><br/>
 <div class="no-split">
 <p>Por nuestra parte damos por finalizada la intervención en el siniestro, quedando a su disposición ante cualquier aclaración que estimen oportuna.</p>
@@ -4491,7 +4335,7 @@ const exportPDF = (cData, dniPerito='') => {
 // Último paso: comprobación por secciones y descarga. Los errores que impiden
 // exportar (P-29, `bloqueantes`) desactivan las dos descargas; lo demás avisa
 // y deja seguir.
-const PantallaExportar = ({cData, perfil, imagenes, gabinete, token, filas, bloqueantes, onGoTo, onInicio, onExported}) => {
+const PantallaExportar = ({cData, perfil, imagenes, gabinete, token, filas, bloqueantes, estadoRevision, onGoTo, onInicio, onExported}) => {
   const inicial = peritoDesdePerfil(perfil);
   const [dni,setDni]         = useState(inicial.dni);
   const [perito,setPerito]   = useState(inicial.nombre);
@@ -4534,8 +4378,14 @@ const PantallaExportar = ({cData, perfil, imagenes, gabinete, token, filas, bloq
     <div className="fade" style={{maxWidth:860,margin:"0 auto"}}>
       <button className="btn-g n" style={{marginBottom:18}} onClick={()=>onGoTo("informe")}><ChevronLeft size={20}/>Volver al informe</button>
       <h2 style={{fontSize:30,fontWeight:600,lineHeight:1.2}}>Último paso: revisa y descarga</h2>
-      <p style={{color:C.muted,fontSize:17,margin:"6px 0 20px"}}>{quedan===0?"Está todo completo.":"Antes de entregar, mira lo que queda por revisar."}</p>
+      <p style={{color:C.muted,fontSize:17,margin:"6px 0 20px"}}>{quedan===0&&!estadoRevision?.pendientes.length?"Está todo completo.":"Antes de entregar, mira lo que queda por revisar."}</p>
       {bloqueado&&<AvisoCaja tipo="error"><b>{bloqueantes.length===1?"Hay 1 error que impide exportar":`Hay ${bloqueantes.length} errores que impiden exportar`}:</b> el informe diría algo que no es cierto. Corrígelo y vuelve aquí.</AvisoCaja>}
+      {estadoRevision&&estadoRevision.pendientes.length>0&&<div className={`revision-fila ${estadoRevision.falta?"falta":"aviso"}`}>
+        <span className="marca"><AlertTriangle size={18}/></span>
+        <div style={{flex:"1 1 200px",minWidth:0,fontSize:17,lineHeight:1.45,paddingTop:3}}>
+          <b>En el informe {[estadoRevision.falta&&`${estadoRevision.falta===1?"falta 1 cosa":`faltan ${estadoRevision.falta} cosas`}`,estadoRevision.revisar&&`${estadoRevision.revisar===1?"hay 1":`hay ${estadoRevision.revisar}`} por revisar`].filter(Boolean).join(" y ")}.</b>
+          <div style={{fontSize:15.5,marginTop:4}}>Conviene mirarlo antes de descargar.</div></div>
+        <button className="btn-g" style={{padding:"8px 18px"}} onClick={()=>onGoTo("revisar")}>Ver cuáles</button></div>}
       {filas.map(f=>(
         <div key={f.id} className={`revision-fila ${f.estado}`}>
           <span className="marca" aria-label={{listo:"Listo",falta:"Falta algo",aviso:"Aviso",revisar:"Hay un error"}[f.estado]}>{f.estado==="listo"?<Check size={20}/>:<AlertTriangle size={18}/>}</span>
@@ -4728,7 +4578,247 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
   );
 };
 
-const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef,parcheRef,onReintentarSubidas}) => {
+// ─── INFORME COMPLETO (generar, revisar y añadir documentos) ──────────────────
+// Lee con la IA una factura o presupuesto guardado: { partidas } | { error }.
+const leerFacturaIA = async (fac, token, onTokens) => {
+  const [disponible] = fuentesDeFacturas([fac]).disponibles;
+  if(!disponible) return {error:`${fac.name}: el archivo se perdió. Vuelve a adjuntarlo.`};
+  let blob = fac.file;
+  if(disponible.fuente==="url"){
+    const res = await fetch(await urlFirmadaDe(fac, token)).catch(()=>null);
+    if(!res?.ok) return {error:`${fac.name}: no se ha podido abrir.`};
+    blob = await res.blob();
+  }
+  if(blob.size>PDF_IA_MAX_SIZE) return {error:`${fac.name}: supera los 14 MB y la IA no puede leerlo.`};
+  const j = parseJSON(await pedirIA(peticionFactura(await aBase64(blob)), onTokens).catch(()=>""));
+  return iaError(j) ? {error:`${fac.name}: la IA no ha podido leerlo.`} : {partidas:partidasDeFactura(j)};
+};
+const OPCIONES_INFORME = {
+  companias: COMPANIAS.map(c=>[c,c]), tiposRiesgo: TIPOS_USO, calidades: ["Básica","Media","Alta"].map(c=>[c,c]),
+  // [clave, nombre, tipo de uso, categoría]: los tres niveles de la Sección 1 en una sola lista.
+  construccion: Object.entries(ARQ_N2).flatMap(([n1,usos])=>usos.flatMap(n2=>(ARQ_N3[n2]||[]).map(o=>[o.k,o.l,n2,n1]))),
+};
+const SECCION_DE = {encargo:0,s1:1,s2:2,s3:3,anexos:3,s4:4};
+
+const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo, revision, etiquetas, onAnadirArchivos, onIr, token}) => {
+  const enc = cData.encargo||{};
+  const [generando,setGenerando] = useState(null); // [{id, texto, estado}] mientras se genera
+  const [trabajo,setTrabajo]     = useState("");
+  const [mensaje,setMensaje]     = useState(enc.generado?.aviso&&!enc.generado.inicio?{mal:true,texto:enc.generado.aviso}:null);
+  const [historial,setHistorial] = useState([]);
+  const enMarcha = useRef(false);
+  const urlDe = useUrlsFirmadas(cData.anexos?.fotos||[], token);
+  const esAtmosferico = esSiniestroAtmosferico(enc);
+
+  // Toda edición pasa por aquí: se aplica sobre lo más reciente y se puede deshacer.
+  const aplicar = (cambios,{sesion,que}={}) => {
+    const {nuevo,inversos} = aplicarCambios(leer(),cambios);
+    onUpdate(nuevo);
+    setHistorial(h=>anotarHistorial(h,{inversos,sesion,que}));
+  };
+  const deshacer = () => {
+    const ultima = historial[historial.length-1]; if(!ultima) return;
+    onUpdate(aplicarCambios(leer(),ultima.inversos).nuevo);
+    setHistorial(h=>h.slice(0,-1));
+  };
+
+  // Textos automáticos y regla proporcional, al día con cada cambio.
+  useEffect(()=>{
+    const r = rellenosVivos(cData);
+    for(const k of ["s3","s4"]) if(Object.keys(r[k]).length) escribir(k,x=>({...x,...r[k]}));
+  },[cData.encargo,cData.s1,cData.s3,cData.anexos,cData.s4?.textoIndemnEdited]);
+
+  const generar = async () => {
+    if(enMarcha.current) return;
+    enMarcha.current = true; setHistorial([]);
+    setGenerando(pasosNecesarios(leer(),esAtmosferico));
+    const mapa = (tab,imagen,nombre) => imagen&&onAutoAnexo(tab,imagen,nombre,"Documento").catch(e=>console.error("No se pudo guardar el mapa:",e));
+    try {
+      await generarInforme({
+        leer, escribir, esAtmosferico, modelo:MODELO_IA,
+        pedir: p=>pedirIA(p,onTokens),
+        leerJSON: t=>{ const datos=parseJSON(t), error=iaError(datos); return error?{error}:{datos}; },
+        catastro: async (e,s1)=>{
+          const r = await consultarInmueble({direccion:e.lugarIntervencion||"",municipio:e.municipio||"",provincia:e.provincia||"",cp:e.codigoPostal||"",refCatastral:s1.refCatastral||""},redCatastro).catch(()=>null);
+          if(!r) return {error:"No hay conexión con el Catastro."};
+          mapa("catastro",r.imagen,`catastro-${r.refCatastral||e.numReferencia||"captura"}.png`);
+          return {datos:datosDeCatastro(r), mensaje:avisoDeCatastro(r)};
+        },
+        tiempo: async e=>{
+          const d = await fetchMeteo(e).catch(()=>null);
+          if(!d?.ok) return {error:d?.error||"No hay conexión con el servicio meteorológico."};
+          mapa("meteosim",d.imagen,`${(d.red||"xema").toLowerCase()}-${d.codiEstacio||"estacio"}-${(e.fechaSiniestro||"").replace(/\//g,"-")}.png`);
+          return {datos:d};
+        },
+        leerFactura: f=>leerFacturaIA(f,token,onTokens),
+        // Como mucho dos minutos: si una subida se atasca, el resto sigue.
+        esperarSubidas: ()=>new Promise(ok=>{
+          const listo = () => !colaFotos.lista(cData.id).some(f=>["facturas","presupuestos"].includes(f.destino)&&f.estado==="subiendo");
+          if(listo()) return ok();
+          const fin = () => { parar(); clearTimeout(t); ok(); };
+          const parar = colaFotos.escuchar(()=>listo()&&fin()), t = setTimeout(fin,120000);
+        }),
+        avisar: (id,r)=>setGenerando(g=>g&&g.map(p=>p.id===id?{...p,...r}:p)),
+      });
+    } finally { enMarcha.current = false; setGenerando(null); }
+  };
+  // Recién creado desde el panel: se genera solo. Si se quedó a medias, lo pide el perito.
+  useEffect(()=>{ if(enc.generado&&!enc.generado.inicio) generar(); },[]);
+
+  // ── Documentos y notas que llegan después ──────────────────────────────────
+  const trabajar = async (texto,hacer) => {
+    if(enMarcha.current) return;
+    enMarcha.current = true; setTrabajo(texto); setMensaje(null);
+    try { setMensaje(await hacer()); }
+    catch(e){ console.error(e); setMensaje({mal:true,texto:"No se ha podido completar. Lo que ya tenías sigue igual."}); }
+    finally { enMarcha.current = false; setTrabajo(""); }
+  };
+  // Vuelve a redactar textos y, si nadie ha tocado la tabla del baremo, la rehace.
+  const redactar = async cuales => {
+    const rehacerTabla = cuales.danos&&tablaPorRehacer(leer()), errores = [], vacios = [];
+    await Promise.all([["causas","s2",peticionCausas],["danos","s3",peticionDanos]].filter(([k])=>cuales[k]).map(async ([k,sec,peticion])=>{
+      const antes = leer()[sec]?.textoAI;
+      const r = leerRedaccion(await pedirIA(peticion(leer().encargo),onTokens).catch(()=>null));
+      if(r.error) return errores.push(r.error);
+      if(!r.texto) return vacios.push(k==="causas"?"las causas":"los daños");
+      // Escrito por el perito durante la espera: se queda lo suyo.
+      if(leer()[sec]?.textoAI!==antes) return;
+      const g = leer().encargo?.generado||{};
+      aplicar({[`${sec}.textoAI`]:r.texto,"encargo.generado":{...g,textos:{...g.textos,[`${sec}.textoAI`]:r.texto}}},{que:"volver a redactar"});
+    }));
+    const danos = leer().s3?.textoAI;
+    if(rehacerTabla&&danos&&!errores.length&&!vacios.includes("los daños")){
+      const huellaAntes = huellaTabla(leer().s3?.partidas), previa = leer().s3;
+      const j = parseJSON(await pedirIA(peticionBaremo(danos,leer().encargo),onTokens).catch(()=>"")), partidas = iaError(j)?[]:partidasDeBaremo(j).partidas;
+      if(partidas.length&&escribirTabla({escribir,partidas,tipo:"baremo",huellaAntes,modelo:MODELO_IA}))
+        setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa?.partidas},que:"nuevas partidas"}));
+    }
+    return {errores,vacios};
+  };
+  const resumen = ({errores,vacios},bien) => errores.length?{mal:true,texto:errores[0]}:vacios.length?{mal:true,texto:`Las notas no dicen nada de ${vacios.join(" ni de ")}. Escríbelo tú.`}:{texto:bien};
+  const rehacer = cual => trabajar("Redactando…",async()=>resumen(await redactar({[cual]:true}),"Texto redactado de nuevo. Si te gustaba más el anterior, pulsa «Deshacer»."));
+  const anadirNotas = nota => trabajar("Guardando la nota y actualizando el informe…",async()=>{
+    const e = leer().encargo||{}, cuales = textosPorRehacer(leer());
+    aplicar({"encargo.notasVisita":[e.notasVisita,nota].filter(Boolean).join("\n\n")},{que:"añadir nota"});
+    const r = cuales.causas||cuales.danos ? await redactar(cuales) : {errores:[],vacios:[]};
+    const quedan = [!cuales.causas&&"las causas",!cuales.danos&&"los daños"].filter(Boolean).join(" y ");
+    return r.errores.length ? resumen(r) : {texto:`Nota guardada.${cuales.causas||cuales.danos?" Informe actualizado.":""}${quedan?` No he tocado ${quedan}: ya lo habías corregido o dado por bueno.`:""}`};
+  });
+
+  const leerEncargoOPoliza = async (cuadro,archivo) => {
+    const antes = leer().encargo||{}, t = antes.trazaIA||{}, esPoliza = cuadro==="poliza";
+    const sinOrigen = r => { const {origenes:_o,...d} = r||{}; return d; };
+    const j = parseConOrigenes(esPoliza ? await leerPolizaPDF(archivo,antes.garantia,onTokens) : await leerEncargoPDF(archivo,onTokens));
+    const error = iaError(j); if(error||!Object.keys(j).length) return {mal:true,texto:`No se ha podido leer ${archivo.name}. ${error||""} No ha cambiado nada.`};
+    // Sin lectura anterior se parte de lo que hay escrito en el informe.
+    const encargoIA = esPoliza?(t.encargoIA||null):j, polizaIA = esPoliza?j:(t.polizaIA||null);
+    const base = encargoIA?sinDatosDePerito(sinOrigen(encargoIA)):{...antes,trazaIA:undefined,generado:undefined};
+    if(!esPoliza&&!base.numReferencia&&!base.asegurado&&!base.compania) return {mal:true,texto:`${archivo.name} no parece un encargo. No ha cambiado nada.`};
+    const garantiaFijada = t.propuesta&&antes.garantia&&antes.garantia!==t.propuesta.garantia?antes.garantia:"";
+    const anterior = combinarEncargo({enc:t.encargoIA?sinDatosDePerito(sinOrigen(t.encargoIA)):{},pol:sinOrigen(t.polizaIA),hayPoliza:!!t.documentos?.poliza});
+    const nueva = combinarEncargo({enc:base,pol:sinOrigen(polizaIA),hayPoliza:esPoliza||!!t.documentos?.poliza,garantiaFijada});
+    for(const k of ["trazaIA","generado","extras","confirmados","discrepancias","notasVisita","fechaVisita"]) delete nueva[k];
+    const huella = await huellaDocumento(archivo,sha256Hex);
+    if(huella?.sha256) pdfsAbiertos.set(huella.sha256,archivo);
+    const trazaIA = registroExtraccionEncargo({fecha:new Date().toISOString(),modelo:MODELO_IA,documentos:{...t.documentos,[cuadro]:huella},encargoIA,polizaIA,propuesta:nueva,campos:CAMPOS_ENCARGO});
+    const c = leer(), f = fusionarEncargo(c,{anterior,nueva,trazaIA}), d = derivadosDelEncargo(c,c.encargo,f.encargo);
+    const cambios = {};
+    for(const k of new Set([...Object.keys(f.encargo),...Object.keys(c.encargo||{})])) if(f.encargo[k]!==c.encargo?.[k]) cambios[`encargo.${k}`] = f.encargo[k];
+    for(const sec of ["s1","s3","s4"]) for(const [k,v] of Object.entries(d[sec])) cambios[`${sec}.${k}`] = v;
+    // La cobertura vacía se rellena con la póliza recién leída.
+    const cobertura = !c.s4?.descripcionCobertura&&rellenoCobertura({},{enc:f.encargo,s3:c.s3,anexos:c.anexos,indemn:0}).descripcionCobertura;
+    if(cobertura) cambios["s4.descripcionCobertura"] = cobertura;
+    for(const [k,v] of Object.entries(rellenoRiesgo(c.s1||{},f.encargo))) cambios[`s1.${k}`] = v;
+    const cuales = !esPoliza&&f.cambiados.some(k=>["causa","descripcionSiniestro","fechaSiniestro"].includes(k))?textosPorRehacer(c):null;
+    aplicar(cambios,{que:esPoliza?"leer la póliza":"leer el encargo"});
+    const r = cuales&&(cuales.causas||cuales.danos)?await redactar(cuales):null;
+    const n = f.cambiados.length, q = f.conservados.length;
+    return {mal:q>0||!!r?.errores.length,texto:`${archivo.name} leído. ${n===0?"No había datos nuevos.":n===1?"1 dato actualizado.":`${n} datos actualizados.`}${q?` ${q===1?"1 dato que tenías puesto no coincide":`${q} datos que tenías puestos no coinciden`} con el documento: no lo he cambiado, elige tú en las líneas en ámbar.`:""}${r?.errores.length?" No se han podido actualizar los textos: "+r.errores[0]:""}`};
+  };
+
+  // Una factura o presupuesto que ya está guardado en Anexos.
+  const valorarCon = async (items,modo) => {
+    const pdfs = items.filter(i=>i.type?.includes("pdf")||/\.pdf$/i.test(i.name)), nombres = items.map(i=>i.name).join(", ");
+    if(!pdfs.length) return {texto:`${nombres}: guardado en los anexos. Es una imagen, así que las partidas tienes que escribirlas tú.`};
+    const que = destinoPartidas(leer(),modo);
+    if(que==="guardar") return {texto:`${nombres}: guardado en los anexos. El informe ya se valora con la factura.`};
+    const huellaAntes = huellaTabla(leer().s3?.partidas);
+    const {partidas,leidos,error} = await leerDocumentos(pdfs,f=>leerFacturaIA(f,token,onTokens));
+    if(!partidas.length) return {mal:true,texto:`${nombres}: guardado, pero no he podido sacar las partidas. ${error||"Escríbelas tú."}`};
+    // Si el perito ha tocado la tabla mientras se leía, se le pregunta (P-28).
+    const ahora = que==="poner"&&huellaTabla(leer().s3?.partidas)!==huellaAntes?"proponer":que, ids = leidos.map(d=>d.id), previa = leer().s3||{};
+    const cuantas = partidas.length===1?"1 partida":`${partidas.length} partidas`;
+    if(ahora==="proponer"){
+      escribirTabla({escribir,partidas,tipo:"facturas",documentos:leidos,huellaAntes:"(solo propuesta)",modelo:MODELO_IA});
+      escribir("s3",s3=>({...s3,propuestaTabla:{modo,docId:ids[0],docIds:ids,nombre:leidos.map(d=>d.name).join(", "),partidas}}));
+      return {mal:true,texto:`${nombres}: ${cuantas}. No he tocado tu tabla; elige qué hacer en «Daños y valoración».`};
+    }
+    moverAValoracion(leer(),escribir,modo,ids);
+    escribirTabla({escribir,partidas:ahora==="sumar"?[...(leer().s3?.partidas||[]),...partidas]:partidas,tipo:"facturas",documentos:leidos,huellaAntes:huellaTabla(leer().s3?.partidas),modelo:MODELO_IA,otros:{modoValoracion:modo}});
+    setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa.partidas,"s3.modoValoracion":previa.modoValoracion},que:"partidas del documento"}));
+    return {mal:!!error,texto:`${nombres}: ${cuantas} ${ahora==="sumar"?"añadidas a la valoración":"en la valoración"}. ${error||"Compáralas con el documento."}`};
+  };
+
+  const anadirDocumentos = (cuadro,archivos) => {
+    const {panel,aviso} = anadirArchivos(PANEL_VACIO,cuadro,archivos), lista = panel[cuadro];
+    if(!lista.length){ setMensaje({mal:true,texto:aviso}); return; }
+    const conAviso = r => aviso?{mal:true,texto:[r?.texto,aviso].filter(Boolean).join(" ")}:r;
+    if(cuadro==="encargo"||cuadro==="poliza"){
+      trabajar(cuadro==="poliza"?"Leyendo la póliza…":"Leyendo el encargo…",async()=>conAviso(await leerEncargoOPoliza(cuadro,lista[0].archivo)));
+      return;
+    }
+    if(cuadro!=="facturas"){ setMensaje(aviso?{mal:true,texto:aviso}:null); onAnadirArchivos(lista.map(d=>({archivo:d.archivo,destino:cuadro}))); return; }
+    trabajar("Guardando y leyendo el documento…",async()=>{
+      const items = await onAnadirArchivos(lista.map(d=>({archivo:d.archivo,destino:d.clase}))), textos = [];
+      let mal = false;
+      for(const [clase,modo] of [["facturas","factura"],["presupuestos","presupuesto"]]){
+        const suyos = items.filter((it,i)=>it&&lista[i].clase===clase);
+        if(suyos.length){ const r = await valorarCon(suyos,modo); textos.push(r.texto); mal = mal||!!r.mal; }
+      }
+      if(items.some(i=>!i)){ textos.push("Algún documento no se ha podido guardar: mira el aviso de arriba."); mal = true; }
+      return conAviso({mal,texto:textos.join(" ")});
+    });
+  };
+  const usarPropuesta = que => {
+    const p = leer().s3?.propuestaTabla; if(!p) return;
+    const previa = leer().s3;
+    if(que!=="descartar") moverAValoracion(leer(),escribir,p.modo,p.docIds);
+    escribir("s3",s3=>resolverPropuesta(s3,que));
+    setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa.partidas,"s3.modoValoracion":previa.modoValoracion,"s3.propuestaTabla":p},que:"usar las partidas nuevas"}));
+  };
+  const quitarDocumento = d => {
+    const enTabla = d.donde==="s3"?quitarFactura(leer(),d.id,partidaSinTocar):null;
+    const partidas = enTabla?.quitadas?` También ${enTabla.quitadas===1?"se quitará la partida que salió":`se quitarán las ${enTabla.quitadas} partidas que salieron`} de él.`:"";
+    if(!confirm(`¿Quitar ${d.nombre}? No se puede recuperar.${partidas}`)) return;
+    const item = (d.donde==="s3"?leer().s3?.facturas:leer().anexos?.[d.donde])?.find(x=>x.id===d.id);
+    if(enTabla){ escribir("s3",()=>enTabla.s3); setHistorial([]); }
+    else escribir("anexos",a=>({...a,[d.donde]:(a[d.donde]||[]).filter(x=>x.id!==d.id)}));
+    if(leer().s3?.propuestaTabla?.docIds?.includes(d.id)) escribir("s3",s3=>resolverPropuesta(s3,"descartar"));
+    borrarArchivoAnexo(item,token);
+    if(enTabla?.conservadas) setMensaje({texto:`Documento quitado. ${enTabla.conservadas===1?"He dejado 1 partida suya":`He dejado ${enTabla.conservadas} partidas suyas`} porque la habías cambiado.`});
+  };
+
+  const lineas = lineasInforme(cData,{esAtmosferico,opciones:OPCIONES_INFORME}), partidas = lineasPartidas(cData);
+  const estado = estadoInforme(lineas,partidas,avisosDeRevision(cData,revision,etiquetas));
+  const faltaPorGenerar = pasosNecesarios(cData,esAtmosferico).filter(p=>p.id!=="textos");
+  const hechos = enc.generado?.pasos||{};
+  // Lo que falló y sigue sin estar; lo que la IA no pudo escribir por falta de
+  // datos ya sale en rojo en su línea.
+  const resultados = faltaPorGenerar.map(p=>({...p,...hechos[p.id]})).filter(p=>p.estado==="error"||(p.id==="catastro"&&p.estado==="vacio"));
+  const porGenerar = generacionIncompleta(cData)||resultados.length>0||faltaPorGenerar.some(p=>!hechos[p.id]);
+
+  return <RevisarInforme cData={cData} lineas={lineas} partidas={partidas} estado={estado} aplicar={aplicar} onDeshacer={deshacer} deshacerQue={historial[historial.length-1]?.que}
+    onIr={onIr} generando={generando} resultados={resultados} porGenerar={porGenerar} onGenerar={generar} onRehacer={rehacer}
+    trabajo={trabajo} mensaje={mensaje} onCerrarMensaje={()=>setMensaje(null)} onAnadirArchivos={anadirDocumentos} onQuitarDocumento={quitarDocumento}
+    onAnadirNotas={anadirNotas} onPropuesta={usarPropuesta} urlDe={urlDe} C={C} AutoTextarea={AutoTextarea} Notas={VoiceBox} Origen={Origen}/>;
+};
+// Los errores y avisos de la revisión final que no tienen ya su propia línea.
+const avisosDeRevision = (cData,revision,etiquetas) => revision
+  .filter(r=>!r.informativo&&!["fecha_visita","partida_sin_importe"].includes(r.codigo))
+  .map(r=>({id:`aviso.${r.codigo}`,etiqueta:etiquetas[r.codigo]||r.codigo,detalle:r.mensaje,falta:r.nivel==="error",aviso:r.nivel!=="error",sec:SECCION_DE[r.secId],irA:r.codigo==="perito"?"exportar":r.secId}))
+  .filter(a=>a.falta||!estaConfirmado(cData,a.id,a.detalle));
+
+const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef,parcheRef,onReintentarSubidas,onAnadirArchivos}) => {
   // El paso lo lleva App, que es quien sabe volver con «Atrás».
   const exportOpen = paso==="exportar";
   const sec = exportOpen?"informe":paso;
@@ -4793,6 +4883,9 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
     return item;
   };
 
+  const revisando = paso==="revisar";
+  const porRevisarInforme = cData.encargo?.generado||revisando;
+
   const secIds = SECCIONES.map(s=>s.id);
   const curIdx = secIds.indexOf(sec);
   const goNext = () => { if(curIdx<secIds.length-1) setSec(secIds[curIdx+1]); };
@@ -4816,6 +4909,8 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
 
   const renderSec = () => {
     switch(sec){
+      case "revisar": return <PantallaRevisar cData={cData} leer={()=>cDataRef.current} escribir={(k,fn)=>updLatest(k,fn,cData.id)} onUpdate={onUpdate} onTokens={addTokens} onAutoAnexo={addAutoAnexo}
+        revision={revision} etiquetas={REV_LABELS} onAnadirArchivos={archivos=>onAnadirArchivos(cData.id,archivos)} onIr={setSec} token={token}/>;
       case "informe": return <SecInforme enc={cData.encargo||{}} perfil={perfil} s1={cData.s1||{}} s2={cData.s2||{}} s3={cData.s3||{}} s4={cData.s4||{}} anexos={cData.anexos||{}} onGoTo={setSec} token={token}/>;
       case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>upd("encargo",enc)} onNext={()=>setSec("s1")} onSave={handleSave} scrollRef={contentRef}/>;
       case "s1": return <Sec1 data={cData.s1||{}} onChange={v=>upd("s1",v)} onPatch={fn=>updLatest("s1",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
@@ -4897,7 +4992,8 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
       informe:"Otros datos del informe",
     },
   });
-  const porRevisar = filasExportar.reduce((n,f)=>n+f.pendientes.length,0);
+  const estadoRevision = porRevisarInforme&&estadoInforme(lineasInforme(cData,{esAtmosferico:esSiniestroAtmosferico(cData.encargo||{}),opciones:OPCIONES_INFORME}),lineasPartidas(cData),avisosDeRevision(cData,revision,REV_LABELS));
+  const porRevisar = estadoRevision?estadoRevision.pendientes.length:filasExportar.reduce((n,f)=>n+f.pendientes.length,0);
   const pasoActual = PASOS.find(p=>p.id===sec);
 
   return (
@@ -4944,8 +5040,12 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
 
       {sec!=="anexos"&&<AvisoSubidas cola={colaFotos.lista(cData.id)} onVer={()=>setSec("anexos")} onReintentar={()=>onReintentarSubidas(cData.id)} C={C}/>}
 
+      {!revisando&&!exportOpen&&<div style={{background:C.white,borderBottom:`1px solid ${C.border}`,padding:"6px 16px",flexShrink:0}}>
+        <button className="btn-g n" style={{minHeight:44,padding:"6px 14px"}} onClick={()=>setSec("revisar")}><ChevronLeft size={18}/>Ver el informe completo</button>
+      </div>}
+
       {/* PASOS: dónde estás y qué falta. El estado se ve por color, icono y texto. */}
-      <nav className="pasos" aria-label="Pasos del informe">
+      {!revisando&&!(exportOpen&&porRevisarInforme)&&<nav className="pasos" aria-label="Pasos del informe">
         <ol>
           {PASOS.map((p,i)=>{
             const estado = estadosPaso[p.id], actual = sec===p.id&&!exportOpen;
@@ -4960,14 +5060,14 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
             );
           })}
         </ol>
-      </nav>
+      </nav>}
 
       {/* Único elemento con scroll: la cabecera y los pasos quedan fijos. */}
       <div ref={contentRef} style={{flex:1,minHeight:0,overflowY:"auto",background:C.bg}}>
         <div className="editor-content" style={{width:"100%",maxWidth:1180,margin:"0 auto",padding:"24px 28px 48px"}}>
           {exportOpen
-            ? <PantallaExportar cData={cData} perfil={perfil} imagenes={imagenes} gabinete={gabinete} token={token} filas={filasExportar} bloqueantes={revBloqueantes}
-                onGoTo={setSec} onInicio={onBack} onExported={(d,formato)=>onExported?.(d,formato,cronoRef.current.retirar())}/>
+            ? <PantallaExportar cData={cData} perfil={perfil} imagenes={imagenes} gabinete={gabinete} token={token} filas={filasExportar} bloqueantes={revBloqueantes} estadoRevision={estadoRevision}
+                onGoTo={id=>setSec(estadoRevision?"revisar":id)} onInicio={onBack} onExported={(d,formato)=>onExported?.(d,formato,cronoRef.current.retirar())}/>
             : <>
                 {pasoActual&&<details className="ayuda" open={ayudaAbierta}>
                   <summary onClick={e=>{e.preventDefault();cambiarAyuda(!ayudaAbierta);}}>¿Qué tengo que hacer aquí?</summary>
@@ -5207,13 +5307,22 @@ export default function App(){
   });
   const reintentarSubidas = casoId => colaFotos.lista(casoId).forEach(f=>colaFotos.reintentar(casoId,f.id,opsSubida(casoId)));
 
+  // Desde el informe ya abierto. Devuelve los anexos guardados, en el mismo
+  // orden; null en los que no han podido entrar (quedan en la cola, a la vista).
+  const anadirArchivosA = (casoId, archivos) => Promise.all(archivos.map(async ({archivo,destino},i)=>{
+    let guardado = null;
+    const ops = opsSubida(casoId);
+    const ok = await colaFotos.anadir(casoId,archivo,{...ops,adjuntar:(item,foto)=>{ guardado=item; return ops.adjuntar(item,foto); }},{destino,orden:Date.now()+i});
+    return ok?guardado:null;
+  }));
+
   const handleDone = async (enc, archivos=[]) => {
     // El editor se abre al momento con los datos extraídos. El expediente
     // conserva este id local toda la sesión (las subidas y respuestas de IA en
     // curso se identifican por él) y gana `_sbId` cuando existe en la base de
     // datos. Hasta entonces el editor muestra que NO está guardado.
     const localCase = {id:'local_'+Date.now(),encargo:enc,s1:{},s2:{},s3:{},s4:{},anexos:{},tokenStats:{i:0,o:0},estado:'borrador'};
-    setPaso("encargo"); setActive(localCase); activeRef.current = localCase; setView("editor");
+    setPaso(enc.generado?"revisar":"encargo"); setActive(localCase); activeRef.current = localCase; setView("editor");
     setCases(p=>[localCase,...p]);
     colaRef.current.anotar(localCase);
     const guardado = colaRef.current.ya(localCase.id);
@@ -5372,7 +5481,7 @@ export default function App(){
   if(view==="perfil") return <>{ventanaComentario}<PerfilPerito perfil={perfil} imagenes={imagenes} gabinete={gabinete} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <>{ventanaComentario}<UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} parcheRef={parcheRef} onReintentarSubidas={reintentarSubidas} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} parcheRef={parcheRef} onReintentarSubidas={reintentarSubidas} onAnadirArchivos={anadirArchivosA} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
     {ventanaComentario}
     <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={nav.nuevo} onOpen={openCase} onDelete={deleteCase} user={user} loading={sbLoading} perfil={perfil} nav={nav} memoria={memoriaInicioRef.current}/>

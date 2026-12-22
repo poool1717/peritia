@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 42, **panel de documentos y fecha de visita**: entrega 1 de la nueva metodología aprobada por Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (los datos nuevos van dentro del JSON de `encargo` y `anexos`). 904 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 43, **generar, revisar y ampliar el informe en una sola pantalla**: entregas 2, 3 y 4 de la metodología, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (lo nuevo va dentro del JSON de `encargo` y `s3`). 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 42, **panel de documentos y fecha de visita**: entrega 1 de la nueva metodología aprobada por Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (los datos nuevos van dentro del JSON de `encargo` y `anexos`). 904 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 41, **logo, firma y gabinete del perito en el informe, y comentarios de los peritos**. Migración nueva `20261222150000_parte_perito.sql`, solo para el Supabase de test; pendiente de que la ejecute Pol. Sin cambios en cálculo, baremo ni coberturas. 886 tests. Rama `claude/project-thread-ykckz0`, PR hacia `test`)
 
@@ -60,6 +62,14 @@
 ---
 
 ## Estado actual
+
+### Sesión 43 — generar, revisar y ampliar (entregas 2, 3 y 4 de 4)
+- ✅ **Generar informe.** Desde el panel, un botón lee los PDF, consulta Catastro y tiempo, redacta causas y daños con las notas, prepara las partidas (factura; si no, presupuesto; si no, baremo) y monta los textos. Lo que falla se explica y se reintenta. Los precios del baremo y los importes los pone la aplicación, nunca la IA. Si no hay datos, el texto queda vacío y en rojo.
+- ✅ **Informe completo editable** (`RevisarInforme.jsx`). Cada dato, texto, partida y foto se cambia ahí, con su origen. «Estado del informe» pone cada línea en rojo (falta) o ámbar (revisar) y lleva hasta ella. Hay «Deshacer», y se pueden añadir datos y textos propios, que salen en la vista previa, el Word y el PDF. Los 7 pasos siguen como «paso a paso».
+- ✅ **Documentos que llegan después.** Solo se actualiza lo que sigue como lo dejó la aplicación. Lo que el perito ha cambiado o dado por bueno se queda, y si el documento dice otra cosa se le pregunta.
+- ℹ️ **Dónde se guarda:** `encargo.generado`, `encargo.confirmados`, `encargo.extras`, `encargo.discrepancias`, `s3.propuestaTabla`. Sin migración.
+- ⚠️ **Sin tocar, pendiente de Pol:** en valoración por presupuesto, la suma incluye el IVA leído aunque el texto dice «sin IVA». El cálculo no se ha cambiado; la revisión lo marca en ámbar y permite quitarlo.
+- ⚠️ Las facturas en foto no se leen: se guardan como anexo y las partidas se escriben a mano.
 
 ### Sesión 42 — panel de documentos (entrega 1 de 4)
 - ✅ «Nuevo encargo» abre un panel con siete cuadros: encargo y póliza (obligatorios), fecha de visita, fotos, notas, facturas y presupuestos, y otros. Se puede seguir sin póliza o sin documentos, como antes. La pantalla anterior sigue a un clic hasta validar la entrega 3.
@@ -546,6 +556,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 ## Lo que está completado y funcionando
 
+- ✅ Generar informe, informe completo editable y documentos añadidos después (`components/RevisarInforme.jsx`, `lib/dominio/generarInforme.js`, `informeEditable.js`, `nuevosDocumentos.js`, sesión 43).
 - ✅ Panel de documentos (`components/PanelDocumentos.jsx`, `lib/dominio/panelDocumentos.js`, sesión 42), fecha de visita en el informe y pestaña «Otros» en Anexos.
 - ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37).
 - ✅ Logo y firma del perito (`lib/dominio/firmaPerito.js`, sesión 41): se suben en «Mi perfil» y salen en Word y PDF. Al exportar se puede quitar la firma. Se guardan como PNG en `perfiles`, no en el bucket. Si la base de datos no tiene las columnas (hoy, producción), la app no los ofrece y el informe sale como antes. Sin comprobar con Word real.
@@ -765,7 +776,9 @@ Datos hardcodeados:
 ## Próximos pasos pendientes (roadmap)
 
 - [ ] Probar el panel de documentos con la IA real y con un móvil real (fotos de la galería, mala cobertura).
-- [ ] Entrega 2 de la metodología: «Generar» redacta y valora de una vez.
+- [ ] Probar «Generar informe» con la IA real: calidad de los textos de causas y daños y tiempo total.
+- [ ] Decidir si en valoración por presupuesto se debe sumar el IVA (hoy se suma).
+- [ ] Cuando Pol valide el informe editable, retirar la pantalla anterior de subir el encargo.
 - [ ] Ejecutar `20261222150000_parte_perito.sql` en el Supabase de test (lo hace Pol; se puede repetir). En producción hace falta otro permiso, antes de llevar esta versión a `main`.
 
 ### Corto plazo (próxima sesión)
