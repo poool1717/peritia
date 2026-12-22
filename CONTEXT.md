@@ -568,6 +568,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Un trozo de clave de Anthropic estaba escrito en `RESUMEN_PERITIA.md` | Se copió la clave al documentar la infraestructura | Sustituido por el nombre de la variable `ANTHROPIC_API_KEY`. El texto sigue en el historial de git; la rotación de la clave la decide Pol |
 | Un capital o una franquicia escritos «25.000» se leían como 25 € y salía un infraseguro falso (sesión 34) | `parseCap` tomaba el punto como decimal si no había coma | Los grupos de tres cifras tras punto son miles; los campos de importe enseñan lo mismo que usa el cálculo |
 | Dos subidas de anexos a la vez, o salir durante una, podían perder archivos o pisar otros cambios (sesión 33) | Al terminar, `addFiles` escribía sobre los anexos de cuando empezó | Escribe sobre los más recientes (`updLatest`); si el expediente está cerrado, entran al volver |
 | En el móvil no se veían «Pendientes» ni «Exportar» en el editor (sesión 32) | La altura fija de 50 px de la barra superior, escrita en el propio elemento, anulaba la regla de móvil | La regla de móvil usa `!important`; el consumo de API se oculta en móvil |
