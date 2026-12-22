@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 5383 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (780 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 5492 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (780 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -16,6 +16,7 @@ App (Root) — auth state (user, token)
 └── ReportEditor           — Editor principal
     ├── Cabecera           — Inicio + asegurado y referencia + Guardado + Exportar (con nº de pendientes)
     ├── Pasos (.pasos)     — 7 pasos con su estado (lib/dominio/pasosInforme.js)
+    ├── [Revisar]          — Informe completo y editable (RevisarInforme.jsx); lo prepara PantallaRevisar con generarInforme
     ├── [Sec 0]            — Datos del Encargo (editable)
     ├── [Informe]          — Preview live del informe completo (con Anexos)
     ├── [Sec 1]            — Verificación del riesgo y póliza
@@ -63,7 +64,7 @@ App (Root) — auth state (user, token)
 
 ---
 
-## Llamadas a la IA (9 en total)
+## Llamadas a la IA (11 en total)
 
 | # | Dónde | Qué hace | max_tokens |
 |---|---|---|---|
@@ -76,6 +77,10 @@ App (Root) — auth state (user, token)
 | 7 | Sec3 | Genera tabla de daños desde descripción + Baremo por oficio (tipo de daño / condición) — reparte cada partida a Continente o Contenido según la garantía | 4000 |
 | 8 | Sec3 | Extrae partidas desde facturas/presupuestos PDF | 2000 |
 | 9 | Sec1 (`getRiesgoIA`) | Deduce tipo de riesgo/vivienda desde el encargo | 1500 |
+| 10 | Generar informe (`peticionCausas`) | Redacta las causas con el encargo y las notas; «SIN DATOS» si no consta nada | 1500 |
+| 11 | Generar informe (`peticionDanos`) | Describe los daños con el encargo y las notas; ídem | 1500 |
+
+> **Generar informe (sesión 43)** encadena las llamadas 5, 7, 8, 10 y 11. Las peticiones 5, 7 y 8 son las mismas que lanza el paso a paso (`lib/dominio/generarInforme.js`).
 
 > **Coste registrado (sesión 22):** cada llamada envía una etiqueta de sección (`encargo`, `poliza`, `sec1_riesgo`, `sec1_texto`, `sec2_meteo`, `sec2_texto`, `sec3_texto`, `sec3_baremo`, `sec3_facturas`) y el proxy guarda tokens y coste en `public.uso_ia`. El proxy solo atiende a usuarios con sesión iniciada y no bloqueados.
 
