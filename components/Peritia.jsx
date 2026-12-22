@@ -1677,7 +1677,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
       <Cabecera actual="upload" nav={nav} user={user}/>
       <main className="dash-main" style={{maxWidth:940}}>
         <h1 style={{fontSize:30,fontWeight:600,lineHeight:1.2}}>Empecemos: sube los documentos</h1>
-        <p style={{color:C.muted,fontSize:17,margin:"6px 0 22px",lineHeight:1.5}}>Arrastra los PDF o pulsa el botón. La IA lee los datos y tú los confirmas.</p>
+        <p style={{color:C.muted,fontSize:17,margin:"6px 0 22px",lineHeight:1.5}}>Arrastra los PDF o pulsa el botón. PeritIA lee los datos y tú los confirmas.</p>
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16,marginBottom:20}}>
           <DropZone titulo="1 · Encargo de la compañía" sublabel="El PDF que te ha enviado la aseguradora" icon={FileText} file={encFile} onFile={setEncFile}/>
           <DropZone titulo="2 · Póliza del asegurado" sublabel="Si la tienes: de aquí salen capitales y coberturas" icon={Shield} file={polFile} onFile={handlePolFile} isLoading={polLoading}/>
@@ -1700,7 +1700,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     return (
       <div className="pantalla" style={{display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
         <div role="status" style={{background:C.white,border:`1px solid ${C.border}`,borderRadius:12,padding:"30px 28px",width:460,maxWidth:"100%"}}>
-          <h1 style={{fontSize:24,fontWeight:600,marginBottom:4}}>La IA está leyendo tus documentos</h1>
+          <h1 style={{fontSize:24,fontWeight:600,marginBottom:4}}>PeritIA está leyendo tus documentos</h1>
           <p style={{fontSize:16,color:C.muted,marginBottom:20}}>No cierres esta página.</p>
           {fases.map(([id,texto],i)=>(
             <div key={id} style={{display:"flex",alignItems:"center",gap:12,padding:"8px 0",fontSize:17,fontWeight:i===en?700:400,color:i>en?C.muted:C.ink}}>
@@ -4764,11 +4764,11 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
     if(!lista.length){ setMensaje({mal:true,texto:aviso}); return; }
     const conAviso = r => aviso?{mal:true,texto:[r?.texto,aviso].filter(Boolean).join(" ")}:r;
     if(cuadro==="encargo"||cuadro==="poliza"){
-      trabajar(cuadro==="poliza"?"Leyendo la póliza…":"Leyendo el encargo…",async()=>conAviso(await leerEncargoOPoliza(cuadro,lista[0].archivo)));
+      trabajar(cuadro==="poliza"?"PeritIA está leyendo la póliza…":"PeritIA está leyendo el encargo…",async()=>conAviso(await leerEncargoOPoliza(cuadro,lista[0].archivo)));
       return;
     }
     if(cuadro!=="facturas"){ setMensaje(aviso?{mal:true,texto:aviso}:null); onAnadirArchivos(lista.map(d=>({archivo:d.archivo,destino:cuadro}))); return; }
-    trabajar("Guardando y leyendo el documento…",async()=>{
+    trabajar("PeritIA está leyendo el documento…",async()=>{
       const items = await onAnadirArchivos(lista.map(d=>({archivo:d.archivo,destino:d.clase}))), textos = [];
       let mal = false;
       for(const [clase,modo] of [["facturas","factura"],["presupuestos","presupuesto"]]){
