@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 4778 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 4870 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -10,7 +10,7 @@
 ```
 App (Root) — auth state (user, token, sidebarOpen)
 ├── LoginScreen            — Registro / inicio de sesión (Supabase Auth)
-├── Dashboard              — Lista de encargos + sidebar colapsable
+├── Dashboard              — Inicio: continuar, búsqueda y tarjetas (reglas en lib/dominio/panelInicio.js)
 ├── UploadEncargo          — Subida PDF encargo + póliza + extracción IA
 ├── AdminPanel (Admin.jsx) — Panel de administración (solo cuentas en public.admins)
 └── ReportEditor           — Editor principal
@@ -281,7 +281,7 @@ Funciones: `is_admin()`, `mi_cuenta()` (→ `{es_admin, bloqueado}`, la usan la 
 
 ## UX y navegación
 
-- **Sidebar global** — estado `sidebarOpen` al nivel App, persiste entre Dashboard y Editor. En desktop empuja el contenido (ancho fijo); en <1024px es un overlay `position:fixed` con backdrop semitransparente que lo cierra al hacer clic fuera (clases `.app-sidebar`/`.sb-open`/`.sidebar-backdrop`), con su propio botón de cierre dentro del panel.
+- **Sidebar global** — estado `sidebarOpen` al nivel App, solo lo usa el Editor (Inicio no tiene menú lateral). En desktop empuja el contenido (ancho fijo); en <1024px es un overlay `position:fixed` con backdrop semitransparente que lo cierra al hacer clic fuera (clases `.app-sidebar`/`.sb-open`/`.sidebar-backdrop`), con su propio botón de cierre dentro del panel.
 - **Editor a pantalla completa** — el contenedor del editor (`.editor-shell`) mide exactamente el alto de la ventana (`100vh`/`100dvh`, `overflow:hidden`), así que el único elemento que hace scroll es el panel de contenido: la barra lateral de secciones y la cabecera quedan fijas. Al cambiar de sección ese panel vuelve al principio automáticamente.
 - **Rail de navegación del editor** — folios numerados (`00`–`06`, `IBM Plex Mono`) con subtítulo en vez de iconos; check verde sobre el número cuando la sección está completa.
 - **Sistema de 3 zonas** — las 6 secciones del editor (Sec0-4 + Anexos) se organizan en Contexto (`ContextBar`) · Tu trabajo (`ZoneLabel`) · Resultado (`ResultTable`). Cambios notables por sección: en Sec1, Catastro y Tipo de Arquitectura viven en una sola tarjeta "Superficie y Arquitectura", y Continente/Contenido se resumen en una tabla de 2 filas en vez de dos cajas de color; en Sec3, "Parámetros de Garantía" se pliega tras la tira de contexto (enlace "Editar parámetros"), el modo de valoración y su acción (Generar tabla, o Perceptor+Facturas) viven en una sola tarjeta "Cómo se valora", y "¿Hay perjudicados?" se pliega a una línea cuando no hay ninguno.
@@ -289,7 +289,7 @@ Funciones: `is_admin()`, `mi_cuenta()` (→ `{es_admin, bloqueado}`, la usan la 
 - **Tick verde en sidebar** — S1: superficieConstruida o textoInstant · S2: textoAI/textoRaw · S3: partidas o pLibres · S4: aiText · Anexos: cualquier archivo.
 - **Botón "Aplicar al informe"** — S1, S2 y S3 sincronizan texto IA con el preview.
 - **Informe live** — usa `getPartidas(s3)` para mostrar tabla según modo activo, con estilo "ledger" (cabecera oscura, zebra striping, importes en `IBM Plex Mono`).
-- **Dashboard — vista de tabla** (por defecto en desktop) y **vista de tarjetas** (única en móvil, con drawer de filtros propio) — toggle en el sidebar. Tabla con 9 columnas filtrables/ordenables sobre los expedientes ya cargados (filtrado en memoria).
+- **Dashboard — vista de tarjetas** (por defecto, única en móvil) y **vista de tabla** (botón «Ver como tabla»), con búsqueda única, estados y panel «Más filtros». Tabla con 9 columnas filtrables/ordenables sobre los expedientes ya cargados (filtrado en memoria).
 - **Error handling** — errores de API visibles en alertas con mensaje exacto de Anthropic.
 
 ---
