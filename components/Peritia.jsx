@@ -8,6 +8,7 @@ import {
   ExternalLink, Mail, Info, FlaskConical, Clock, User, HelpCircle, MessageSquare,
 } from "lucide-react";
 import AdminPanel from "./Admin";
+import PanelDocumentos, { AvisoSubidas, NotasVisita } from "./PanelDocumentos";
 import { resolverSupabase } from "../lib/supabase/config.js";
 import { guardarSesion, borrarSesionGuardada, restaurarSesion } from "../lib/dominio/sesionGuardada.js";
 
@@ -36,6 +37,10 @@ import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas 
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
 import { origenDato, instruccionOrigenes, sinBloqueOrigenes, CAMPOS_ORIGEN_ENCARGO, CAMPOS_ORIGEN_POLIZA } from "../lib/dominio/origenDatos.js";
 import { crearColaFotos, medidasFoto, nombreFoto, PIES_FOTO } from "../lib/dominio/fotosVisita.js";
+import {
+  PANEL_VACIO, panelConAlgo, datosDelPanel, archivosParaAnexos, insertarEnOrden, crearTurnos,
+  visitaEnInforme, fechaDeCalendario, fechaParaCalendario, paraValorar, pasarAValoracion,
+} from "../lib/dominio/panelDocumentos.js";
 import { PASOS, ESTADOS_PASO, estadoPaso, filasRevision } from "../lib/dominio/pasosInforme.js";
 import { rutaDe, leerRuta, creaPaso, tituloDe } from "../lib/dominio/rutas.js";
 import { huellaTabla, aplicarTablaIA, mensajeTrasTablaIA } from "../lib/dominio/tablaIA.js";
@@ -772,7 +777,7 @@ const VoiceBox = ({value,onChange,onImprove,improving,onApply,applied,placeholde
         Grabando — habla con claridad
       </div>}
       <div style={{display:"flex",gap:8,marginTop:8,flexWrap:"wrap"}}>
-        {value&&<Btn sm onClick={onImprove} disabled={improving} primary>
+        {value&&onImprove&&<Btn sm onClick={onImprove} disabled={improving} primary>
           {improving?<><Spin/>Mejorando…</>:<><Sparkles size={12}/>Mejorar</>}
         </Btn>}
         {value&&onApply&&<Btn sm onClick={onApply} outline>
@@ -1480,16 +1485,40 @@ const DropZone = ({titulo,sublabel,icon:Icon,file,onFile,isLoading}) => {
 // superar ese límite tras una espera larga sin ningún aviso (DT-22).
 const PDF_IA_MAX_SIZE = 14*1024*1024; // 14 MB
 
+// Fecha de visita: la pone el perito, no sale del PDF.
+const FechaVisita = ({enc,onChange}) => {
+  const documental = normalizarModalidad(enc.modalidadVisita)==="DOCUMENTAL";
+  return (
+    <div style={{marginBottom:14}}>
+      <Lbl c="Fecha de visita"/>
+      <input type="date" aria-label="Fecha de visita" value={fechaParaCalendario(enc.fechaVisita)} onChange={e=>onChange(fechaDeCalendario(e.target.value))} style={inpStyle(false)}/>
+      {documental&&enc.fechaVisita&&<div style={{fontSize:13,color:C.orange,marginTop:4}}>La modalidad es documental: esta fecha no saldrá en el informe.</div>}
+    </div>
+  );
+};
+
 // ─── UPLOAD ENCARGO ───────────────────────────────────────────────────────────
 const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
-  const [step,setStep]     = useState("upload");
+  // Se empieza en el panel de documentos; la pantalla anterior ("upload") sigue
+  // disponible mientras se valida. Las dos usan los mismos archivos.
+  const [inicio,setInicio] = useState("panel");
+  const [step,setStep]     = useState("panel");
+  const cambiarInicio = p => { setInicio(p); setStep(p); };
   const [data,setData]     = useState({});
-  const [encFile,setEncFile] = useState(null);
-  const [polFile,setPolFile] = useState(null);
+  const [panel,setPanel]   = useState(PANEL_VACIO);
+  const encFile = panel.encargo[0]?.archivo||null, polFile = panel.poliza[0]?.archivo||null;
+  const setEncFile = archivo => setPanel(p=>({...p,encargo:[{archivo}]}));
+  const setPolFile = archivo => setPanel(p=>({...p,poliza:[{archivo}]}));
   const [polLoading,setPolLoading] = useState(false);
   // Antes de salir con algo a medias se pregunta, se salga por donde se salga.
-  const aMedias = !!(encFile||polFile||data.trazaIA||Object.values(data).some(Boolean));
+  const aMedias = !!(panelConAlgo(panel)||data.trazaIA||Object.values(data).some(Boolean));
   useEffect(()=>{ onBloqueo(aMedias?"¿Salir sin crear el informe? Se perderá lo que has añadido.":null); return ()=>onBloqueo(null); },[aMedias]);
+  useEffect(()=>{
+    if(!aMedias) return;
+    const h = e => { e.preventDefault(); e.returnValue=""; };
+    window.addEventListener("beforeunload",h);
+    return ()=>window.removeEventListener("beforeunload",h);
+  },[aMedias]);
   const [msg,setMsg]       = useState("");
   // Avisos en pantalla en vez de alert() del navegador: mismo patrón que
   // genMsg en Sec3 (caja con icono, color según tipo, botón de cerrar).
@@ -1542,7 +1571,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     const rawParsed = parseConOrigenes(raw);
     // Check for API error response
     if(rawParsed?._apiError) {
-      setStep("upload"); setMsg("");
+      setStep(inicio); setMsg("");
       setAlertMsg({tipo:"error", texto:"Error de la API ("+rawParsed._status+"): "+rawParsed._msg+". Revisa la configuración de la API key en Vercel."});
       return;
     }
@@ -1550,7 +1579,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     // Los orígenes se quedan en la trazabilidad (encargoIA), no son un campo del encargo.
     const {origenes:_origenes, ...enc} = sinDatosDePerito(rawParsed||{});
     if(!enc.numReferencia && !enc.asegurado && !enc.compania) {
-      setStep("upload");
+      setStep(inicio);
       setMsg("");
       setAlertMsg({tipo:"error", texto:"No se pudieron extraer los datos del PDF. Comprueba que el archivo es un encargo válido e inténtalo de nuevo."});
       return;
@@ -1665,11 +1694,25 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
       fecha: new Date().toISOString(), modelo: MODELO_IA,
       documentos: {encargo: huellaEnc, poliza: huellaPol},
       encargoIA: rawParsed, polizaIA: pol, propuesta, campos: CAMPOS_ENCARGO,
-    })});
+    }), ...datosDelPanel(panel,propuesta)});
     setStep("review");
   };
 
   const s = f => v => setData(p=>({...p,[f]:v}));
+
+  const sinDocumentos = () => { setData(datosDelPanel(panel)); setStep("review"); };
+  const terminar = () => onDone(data, archivosParaAnexos(panel));
+
+  if(step==="panel") return (
+    <div className="pantalla">
+      <Cabecera actual="upload" nav={nav} user={user}/>
+      <main className="dash-main">
+        <PanelDocumentos panel={panel} onPanel={setPanel} onLeer={processAll} onSinPoliza={processAll} onSinDocumentos={sinDocumentos}
+          onAnterior={()=>cambiarInicio("upload")} C={C} Notas={VoiceBox}
+          avisoLectura={alertMsg&&<AvisoCaja tipo={alertMsg.tipo} onCerrar={()=>setAlertMsg(null)}>{alertMsg.texto}</AvisoCaja>}/>
+      </main>
+    </div>
+  );
 
   if(step==="upload") return (
     <div className="pantalla">
@@ -1683,11 +1726,12 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
         </div>
         {alertMsg&&<AvisoCaja tipo={alertMsg.tipo} onCerrar={()=>setAlertMsg(null)}>{alertMsg.texto}</AvisoCaja>}
         <div className="upload-actions" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}>
-          <button className="btn-g n" onClick={()=>{setData({});setStep("review");}}>Rellenar sin documentos</button>
+          <button className="btn-g n" onClick={sinDocumentos}>Rellenar sin documentos</button>
           <button className="btn-g p" onClick={processAll} disabled={!encFile||polLoading} style={{minHeight:58,fontSize:18,opacity:!encFile||polLoading?.5:1}}><Sparkles size={22}/>Leer documentos</button>
         </div>
         <p role="status" style={{fontSize:16,color:C.muted,marginTop:14}}>
           {!encFile?"Falta el encargo para poder leer los documentos.":polFile?"Todo listo. Pulsa «Leer documentos».":"Puedes seguir sin póliza: tendrás que escribir los capitales a mano."}</p>
+        <button className="origen" onClick={()=>cambiarInicio("panel")}>Volver al panel de documentos</button>
       </main>
     </div>
   );
@@ -1759,6 +1803,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
             <Inp label="Fecha Encargo" value={data.fechaEncargo} ia={deIA("fechaEncargo")} onChange={s("fechaEncargo")} origen={<Origen enc={data} campo="fechaEncargo"/>} placeholder="dd/mm/aaaa"/>
             <Inp label="Fecha Siniestro" value={data.fechaSiniestro} ia={deIA("fechaSiniestro")} onChange={s("fechaSiniestro")} origen={<Origen enc={data} campo="fechaSiniestro"/>} placeholder="dd/mm/aaaa"/>
           </div>
+          <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}><FechaVisita enc={data} onChange={s("fechaVisita")}/></div>
         </Card>
 
         <Card s={{marginBottom:12}}>
@@ -1795,7 +1840,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
         </Card>
 
         <div className="upload-actions" style={{display:"flex",justifyContent:"flex-end",paddingTop:10}}>
-          <button className="btn-g p" style={{minHeight:58,fontSize:18}} onClick={()=>onDone(data)}>{data.trazaIA&&!faltan.length&&!porComprobar.length?"Todo correcto, empezar el informe":"Empezar el informe"}<ChevronRight size={22}/></button>
+          <button className="btn-g p" style={{minHeight:58,fontSize:18}} onClick={terminar}>{data.trazaIA&&!faltan.length&&!porComprobar.length?"Todo correcto, empezar el informe":"Empezar el informe"}<ChevronRight size={22}/></button>
         </div>
       </main>
     </div>
@@ -1829,6 +1874,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
   const totNuevoCont2P = sumRepos(rowsCont2P), totRealCont2P = sumReal(rowsCont2P);
   // Mismos textos que el informe exportado (E2/E4): un texto automático
   // guardado se recalcula con los datos actuales.
+  const visita = visitaEnInforme(enc, normalizarModalidad(enc.modalidadVisita));
   const s3Intro = textoIntroVigente(s4, s3?.modoValoracion||"baremo", hayDocumentosAportados(anexos, s3));
 
   const Section = ({n,title,children,id,done}) => (
@@ -1861,6 +1907,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
             ["Ramo",enc.ramo],["Garantía",enc.garantia],["Total de daños",totalDano>0?fmtE(totalDano):null],
             ["Fecha Encargo",enc.fechaEncargo],["Fecha Siniestro",enc.fechaSiniestro],["Nº de Encargo",enc.numExpInterno],
             ["Indemnización propuesta",totalDano>0?fmtE(indemn):null],
+            ...(visita?[[visita.etiqueta,visita.fecha]]:[]),
           ].map(([k,v])=>(
             <div key={k} style={{borderBottom:`1px solid ${C.border}`,paddingBottom:7}}>
               <div style={{fontSize:11,color:C.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:2}}>{k}</div>
@@ -2073,12 +2120,14 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
         const allCatastro = anexos?.catastro||[];
         const allMeteosim = anexos?.meteosim||[];
         const allFacturas = [...(anexos?.facturas||[]),...(s3?.facturas||[])];
-        const anyAnex = allFotos.length||allCatastro.length||allMeteosim.length||allFacturas.length;
+        const allPresup   = anexos?.presupuestos||[];
+        const allOtros    = anexos?.otros||[];
+        const anyAnex = allFotos.length||allCatastro.length||allMeteosim.length||allFacturas.length||allPresup.length||allOtros.length;
         if(!anyAnex) return null;
         return (
           <div style={{marginBottom:22,paddingBottom:22,borderBottom:`1px solid ${C.border}`}}>
             <div style={{fontFamily:"'DM Sans',sans-serif",fontSize:17,fontWeight:600,color:C.ink,borderBottom:`2px solid ${C.accent}`,paddingBottom:5,marginBottom:14}}>Anexos</div>
-            {[{label:"Reportaje fotográfico",items:allFotos},{label:"Info catastral",items:allCatastro},{label:"Info Meteosim",items:allMeteosim},{label:"Factura",items:allFacturas}]
+            {[{label:"Reportaje fotográfico",items:allFotos},{label:"Info catastral",items:allCatastro},{label:"Info Meteosim",items:allMeteosim},{label:"Factura",items:allFacturas},{label:"Presupuesto",items:allPresup},{label:"Otros documentos",items:allOtros}]
               .filter(g=>g.items.length>0).map(g=>(
               <div key={g.label} style={{marginBottom:10}}>
                 <div style={{fontSize:14,fontWeight:700,color:C.muted,textTransform:"uppercase",letterSpacing:".05em",marginBottom:6}}>- {g.label}.</div>
@@ -2563,6 +2612,7 @@ ${reglasRedaccionIA(enc)}`,
 
       <Block title="Descripción del Siniestro" done={s2b[0]}
         summary={data.textoRaw||data.textoAI ? (data.textoRaw||data.textoAI).slice(0,140)+((data.textoRaw||data.textoAI).length>140?"…":"") : "Sin describir todavía"}>
+        <NotasVisita notas={enc.notasVisita} texto={data.textoRaw} onUsar={s("textoRaw")} C={C}/>
         <VoiceBox value={data.textoRaw||""} onChange={s("textoRaw")}
           onImprove={improve} improving={improving}
           onApply={()=>onChange({...data,aiApplied:true})} applied={data.aiApplied}
@@ -2687,7 +2737,7 @@ const PartidaCard = ({p,pr,vRepos,ivaAmt,vReal,showIVA,showDepr,perceptores,onCa
   );
 };
 
-const Sec3 = ({data,onChange,onPatch,enc,s1,token,userId,informeId,onTokens,onNext,onPrev,onSave,scrollRef}) => {
+const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,informeId,onTokens,onNext,onPrev,onSave,scrollRef}) => {
   // Escrituras que llegan tarde, al volver de la IA o de una subida. Cambian
   // solo sus campos, sobre el estado más reciente de la Sección 3: con
   // onChange({...data,…}) se pisaba todo lo hecho mientras tanto —lo que el
@@ -3020,6 +3070,7 @@ Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y s
       {/* DESCRIPCIÓN DE DAÑOS */}
       <Block title="Descripción de los Daños" done={s3b[0]}
         summary={data.textoRaw||data.textoAI ? (data.textoRaw||data.textoAI).slice(0,140)+((data.textoRaw||data.textoAI).length>140?"…":"") : "Sin describir todavía"}>
+        <NotasVisita notas={enc.notasVisita} texto={data.textoRaw} onUsar={s("textoRaw")} C={C}/>
         <VoiceBox value={data.textoRaw||""} onChange={s("textoRaw")}
           onImprove={improveText} improving={improving}
           placeholder="Describe los daños encontrados en la visita pericial…" rows={4}/>
@@ -3117,6 +3168,8 @@ Devuelve SOLO, copiando EXACTAMENTE el texto de "partida" en el campo "desc" y s
               <button onClick={()=>delFactura(f.id)} aria-label="Eliminar factura" style={{background:"none",border:"none",cursor:"pointer",color:C.muted}}><X size={12}/></button>
             </div>
           ))}
+          {enAnexos.length>0&&<button className="btn-g" style={{width:"100%",marginBottom:10}} onClick={onTraerAnexos}>
+            <Receipt size={18}/>Usar {enAnexos.length===1?(esFactura?"la factura que ya añadiste":"el presupuesto que ya añadiste"):`${esFactura?"las":"los"} ${enAnexos.length} ${esFactura?"facturas":"presupuestos"} que ya añadiste`}</button>}
           {errFac&&<div role="alert" style={{background:C.redBg,border:`1px solid ${C.red}`,color:C.red,borderRadius:6,padding:"8px 10px",fontSize:13,marginBottom:8,display:"flex",gap:6,alignItems:"flex-start"}}>
             <AlertTriangle size={13} style={{flexShrink:0,marginTop:2}}/><span>{errFac}</span>
           </div>}
@@ -3653,6 +3706,20 @@ const prepararFoto = async archivo => {
   finally { URL.revokeObjectURL(url); }
 };
 
+// Sube un archivo de la cola y devuelve el anexo. Sin `destino` es una foto de
+// la cámara; con él viene del panel de documentos y conserva su nombre.
+const subirDeCola = async ({archivo,destino,orden},{token,userId,informeId}) => {
+  const esFoto = !destino||destino==="fotos";
+  const blob = esFoto ? await prepararFoto(archivo) : archivo;
+  if(blob.size>ANEXOS_MAX_SIZE) throw new Error(`${esFoto?"La foto":archivo.name} supera los 10 MB.`);
+  const fecha = new Date(archivo.lastModified||Date.now());
+  const name = destino ? archivo.name : nombreFoto(fecha);
+  const {url, path, type} = await subirArchivoAnexo(blob, {name, carpeta:destino||"fotos", token, userId, informeId, ...(esFoto?{tipo:"image/jpeg"}:{})})
+    .catch(e=>{ throw e instanceof TypeError ? new Error("No hay conexión.") : e; });
+  return {id:Date.now()+Math.random(),name,url,path,type,caption:"",cat:"Daño general",
+    ...(esFoto?{fecha:fecha.toISOString()}:{size:archivo.size}),...(orden!=null?{orden}:{})};
+};
+
 const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,userId,informeId,scrollRef}) => {
   // "Facturas" y "Presupuestos" van en pestañas separadas (antes compartían una
   // sola con un contador conjunto): son documentos distintos y así se ve de un
@@ -3663,6 +3730,7 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
     {id:"meteosim", icon:Image,      label:"Info Meteosim"},
     {id:"facturas", icon:Receipt,    label:"Facturas"},
     {id:"presupuestos", icon:FileText, label:"Presupuestos"},
+    {id:"otros",    icon:FileText,   label:"Otros"},
   ];
   const [tab,setTab]       = useState("fotos");
   const [saved,setSaved]   = useState(false);
@@ -3681,7 +3749,7 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
   // Añade sobre los anexos más recientes; false si el editor ya no está abierto.
   const anadirAnexos = (destino,items) => {
     let dentro = false;
-    onPatch(a=>{ dentro = true; return {...a,[destino]:[...(a[destino]||[]),...items]}; });
+    onPatch(a=>{ dentro = true; return {...a,[destino]:items.reduce(insertarEnOrden,a[destino]||[])}; });
     return dentro;
   };
   const addFiles = files => {
@@ -3712,15 +3780,7 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
     });
   };
   const opsFoto = {
-    subir: async ({archivo}) => {
-      const blob = await prepararFoto(archivo);
-      if(blob.size>ANEXOS_MAX_SIZE) throw new Error("La foto supera los 10 MB.");
-      const fecha = new Date(archivo.lastModified||Date.now());
-      const name = nombreFoto(fecha);
-      const {url, path, type} = await subirArchivoAnexo(blob, {name, carpeta:"fotos", token, userId, informeId, tipo:"image/jpeg"})
-        .catch(e=>{ throw e instanceof TypeError ? new Error("No hay conexión.") : e; });
-      return {id:Date.now()+Math.random(),name,url,path,type,caption:"",cat:"Daño general",fecha:fecha.toISOString()};
-    },
+    subir: foto => subirDeCola(foto,{token,userId,informeId}),
     adjuntar: (item,foto) => anadirAnexos(foto.destino||"fotos",[item]),
   };
   // Lo que terminó de subir con el expediente cerrado entra solo al volver.
@@ -3765,13 +3825,13 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
         <button className="btn-g" onClick={()=>fRef.current.click()}><Image size={20}/>Elegir de la galería</button>
       </div>}
       <input ref={camRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={hacerFoto}/>
-      {tab==="fotos"&&enCola.map(f=>(
+      {enCola.map(f=>(
         <div key={f.id} role="status" style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",border:`1px solid ${f.estado==="error"?C.orange:C.border}`,background:f.estado==="error"?C.orangeBg:C.white,borderRadius:9,padding:"10px 14px",marginBottom:10,fontSize:15}}>
-          {f.estado==="subiendo"?<><Spin/>Subiendo foto…</>:<>
+          {f.estado==="subiendo"?<><Spin/>{f.destino?`Subiendo ${f.archivo?.name||"archivo"}…`:"Subiendo foto…"}</>:<>
             <AlertTriangle size={18} style={{color:C.orange,flexShrink:0}}/>
-            <span style={{flex:"1 1 180px"}}><b>Esta foto aún no está en el informe.</b> {f.error} No cierres la página.</span>
+            <span style={{flex:"1 1 180px"}}><b>{f.destino?`${f.archivo?.name||f.item?.name||"Este archivo"} aún no está en el informe.`:"Esta foto aún no está en el informe."}</b> {f.error} No cierres la página.</span>
             <button className="btn-g p" style={{padding:"8px 16px"}} onClick={()=>colaFotos.reintentar(casoId,f.id,opsFoto)}>Reintentar</button>
-            <button className="btn-g n" style={{padding:"8px 16px"}} onClick={()=>{if(confirm("¿Descartar esta foto? No se puede recuperar.")){if(f.item)borrarArchivoAnexo(f.item,token);colaFotos.quitar(casoId,f.id);}}}>Descartar</button>
+            <button className="btn-g n" style={{padding:"8px 16px"}} onClick={()=>{if(confirm(`¿Descartar ${f.destino&&f.destino!=="fotos"?"este archivo":"esta foto"}? No se puede recuperar.`)){if(f.item)borrarArchivoAnexo(f.item,token);colaFotos.quitar(casoId,f.id);}}}>Descartar</button>
           </>}
         </div>
       ))}
@@ -3853,6 +3913,7 @@ const allFacturasOf = cData => {
     ...(anexos.facturas||[]).map(f=>({...f,tipo:'Factura'})),
     ...(anexos.presupuestos||[]).map(f=>({...f,tipo:'Presupuesto'})),
     ...(s3.facturas||[]).map(f=>facturaSec3ParaExportar(f, tipoS3, b=>URL.createObjectURL(b))),
+    ...(anexos.otros||[]).map(f=>({...f,tipo:'Documento'})),
   ];
 };
 
@@ -3866,6 +3927,7 @@ const documentosParaRevision = cData => {
     ...(anexos.facturas||[]).map(f=>({...f,tipo:'Factura'})),
     ...(anexos.presupuestos||[]).map(f=>({...f,tipo:'Presupuesto'})),
     ...(s3.facturas||[]).map(f=>facturaSec3ParaExportar(f, tipoS3, ()=>'memoria:')),
+    ...(anexos.otros||[]).map(f=>({...f,tipo:'Documento'})),
   ];
 };
 
@@ -3901,6 +3963,7 @@ export const datosInforme = (cData, dniPerito='') => {
     logoImg: imagenInforme(cData._imagenesPerito?.logo, CAJA_LOGO, 'Logo'),
     emision: fraseEmision(enc.perito),
     comparecencia: fraseComparecencia(enc.modalidadVisita),
+    visita: visitaEnInforme(enc, normalizarModalidad(enc.modalidadVisita)),
     riesgo,
     s1Extra: textoParaInforme(s1.aiText),
     s2Texto: textoParaInforme(textoSeccion2(s2)),
@@ -4047,7 +4110,7 @@ ${D.logoImg?`<p style="margin:0 0 8pt">${D.logoImg}</p>`:''}<h1>INFORME PERICIAL
   <td><span class='field-label'>Nº de Encargo</span><span class='field-value'>${escaparHTML(enc.numExpInterno||'')||'—'}</span></td>
 </tr><tr>
   <td><span class='field-label'>Indemnización propuesta</span><span class='field-value'>${fmtPDF(indemn)} €</span></td>
-  <td></td><td></td>
+  <td>${D.visita?`<span class='field-label'>${D.visita.etiqueta}</span><span class='field-value'>${escaparHTML(D.visita.fecha)}</span>`:''}</td><td></td>
 </tr></table>
 <p><span class='field-label'>Lugar intervención (Provincia)</span><span class='field-value'>${escaparHTML(enc.lugarIntervencion||'')||'—'}</span></p>
 <p><span class='field-label'>Asegurado</span><span class='field-value'>${escaparHTML(enc.asegurado||'')||'—'}</span></p>
@@ -4306,7 +4369,7 @@ ${D.logoImg?`<p style="margin:0 0 8pt">${D.logoImg}</p>`:''}<h1>INFORME PERICIAL
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Compañía</span><span class="fv">${escaparHTML(normCompania(enc.compania)||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº Referencia</span><span class="fv">${escaparHTML(enc.numReferencia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº Póliza</span><span class="fv">${escaparHTML(enc.numPoliza||'')||'—'}</span></div></div></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Ramo</span><span class="fv">${escaparHTML(enc.ramo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Garantía</span><span class="fv">${escaparHTML(enc.garantia||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Total de daños</span><span class="fv">${fmtPDF(totalDano)} €</span></div></div></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Fecha Encargo</span><span class="fv">${escaparHTML(enc.fechaEncargo||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Fecha Siniestro</span><span class="fv">${escaparHTML(enc.fechaSiniestro||'')||'—'}</span></div><div class="grid3-cell"><span class="fl">Nº de Encargo</span><span class="fv">${escaparHTML(enc.numExpInterno||'')||'—'}</span></div></div></div>
-<div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Indemnización propuesta</span><span class="fv">${fmtPDF(ind)} €</span></div><div class="grid3-cell"></div><div class="grid3-cell"></div></div></div>
+<div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Indemnización propuesta</span><span class="fv">${fmtPDF(ind)} €</span></div><div class="grid3-cell">${D.visita?`<span class="fl">${D.visita.etiqueta}</span><span class="fv">${escaparHTML(D.visita.fecha)}</span>`:''}</div><div class="grid3-cell"></div></div></div>
 <div style="margin-bottom:6pt"><span class="fl">Lugar intervención (Provincia)</span><span class="fv">${escaparHTML(enc.lugarIntervencion||'')||'—'}</span></div>
 <div style="margin-bottom:6pt"><span class="fl">Asegurado</span><span class="fv">${escaparHTML(enc.asegurado||'')||'—'}</span></div>
 <div class="grid3"><div class="grid3-row"><div class="grid3-cell"><span class="fl">Perito:</span><span class="fv">${D.perito}</span></div><div class="grid3-cell"><span class="fl">Teléfono Perito:</span><span class="fv">${D.telPerito}</span></div></div></div>
@@ -4657,6 +4720,7 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
               Sin indicar: el informe no dirá si hubo visita al riesgo. Elige la modalidad real.</div>}
           </div>
         </div>
+        <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginTop:14}}><FechaVisita enc={enc} onChange={s("fechaVisita")}/></div>
       </Block>
 
       <NavBottom onSave={handleSave} onNext={onNext} saved={saved} nextLabel="Siguiente: Verificación del Riesgo"/>
@@ -4664,7 +4728,7 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
   );
 };
 
-const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef}) => {
+const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef,parcheRef,onReintentarSubidas}) => {
   // El paso lo lleva App, que es quien sabe volver con «Atrás».
   const exportOpen = paso==="exportar";
   const sec = exportOpen?"informe":paso;
@@ -4716,6 +4780,10 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
     if(nuevo) onUpdate(nuevo);
     return !!nuevo;
   };
+  // Los archivos del panel los sube App, y entran por aquí si el editor está abierto.
+  parcheRef.current = updLatest;
+  const [,refrescarCola] = useState(0);
+  useEffect(()=>colaFotos.escuchar(()=>refrescarCola(n=>n+1)),[]);
   // Sube una captura automática (Catastro/XEMA) y la añade a Anexos sin pasar por el editor de esa sección.
   const addAutoAnexo = async (tab,dataUrl,name,cat) => {
     const item = await uploadAutoAnexo(dataUrl,{name,tab,cat,token,userId:user?.id,informeId:cData._sbId||cData.id});
@@ -4752,7 +4820,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
       case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>upd("encargo",enc)} onNext={()=>setSec("s1")} onSave={handleSave} scrollRef={contentRef}/>;
       case "s1": return <Sec1 data={cData.s1||{}} onChange={v=>upd("s1",v)} onPatch={fn=>updLatest("s1",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
       case "s2": return <Sec2 data={cData.s2||{}} onChange={v=>upd("s2",v)} onPatch={fn=>updLatest("s2",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
-      case "s3": return <Sec3 data={cData.s3||{}} onChange={v=>upd("s3",v)} onPatch={fn=>updLatest("s3",fn,cData.id)} enc={cData.encargo||{}} s1={cData.s1||{}} token={token} userId={user?.id} informeId={cData._sbId||cData.id} {...commonProps}/>;
+      case "s3": return <Sec3 enAnexos={paraValorar(cData,cData.s3?.modoValoracion)} onTraerAnexos={()=>onUpdate(pasarAValoracion(cDataRef.current,cDataRef.current.s3?.modoValoracion))} data={cData.s3||{}} onChange={v=>upd("s3",v)} onPatch={fn=>updLatest("s3",fn,cData.id)} enc={cData.encargo||{}} s1={cData.s1||{}} token={token} userId={user?.id} informeId={cData._sbId||cData.id} {...commonProps}/>;
       case "s4": return <Sec4 data={cData.s4||{}} onChange={v=>upd("s4",v)} enc={cData.encargo||{}} s1={cData.s1||{}} s3={cData.s3||{}} anexos={cData.anexos||{}} {...commonProps}/>;
       case "anexos": return <SecAnexos data={cData.anexos||{}} onChange={v=>upd("anexos",v)} onPatch={fn=>updLatest("anexos",fn,cData.id)} casoId={cData.id} s3={cData.s3||{}} onPrev={goPrev} onNext={goNext} onSave={handleSave} token={token} userId={user?.id} informeId={cData._sbId||cData.id} scrollRef={contentRef}/>;
       default: return null;
@@ -4796,7 +4864,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
   const SECTION_TITLES = {encargo:"Datos del Encargo",s1:"Verificación del Riesgo",s2:"Causas y Circunstancias",s3:"Valoración de Daños",s4:"Cobertura-Indemnización",anexos:"Anexos",informe:"Informe"};
   const REV_LABELS = {error_ia:"Error técnico de la IA",modalidad:"Texto incompatible con la modalidad",indemnizacion:"La propuesta de indemnización no cuadra",indemnizacion_ambigua:"No se ha podido verificar la propuesta de indemnización",
     anexo_no_disponible:"Anexo no disponible",anexo_pdf:"Anexo en PDF",anexo_duplicado:"Posible anexo duplicado",
-    partida_sin_importe:"Partidas sin importe",sin_documento:"Valoración sin documento adjunto",perito:"Datos del perito"};
+    partida_sin_importe:"Partidas sin importe",sin_documento:"Valoración sin documento adjunto",perito:"Datos del perito",fecha_visita:"Fecha de visita"};
   const revItem = r => ({secId:r.secId,secTitle:SECTION_TITLES[r.secId]||"Informe",label:REV_LABELS[r.codigo]||r.codigo,detalle:r.mensaje,esError:r.nivel==="error",bloquea:!!r.bloquea});
   const pendingList = [];
   [
@@ -4873,6 +4941,8 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
         </span>
         {saveState!=="saving"&&<Btn sm danger onClick={()=>onFlushSave?.()}><RefreshCw size={11}/>Reintentar guardado</Btn>}
       </div>}
+
+      {sec!=="anexos"&&<AvisoSubidas cola={colaFotos.lista(cData.id)} onVer={()=>setSec("anexos")} onReintentar={()=>onReintentarSubidas(cData.id)} C={C}/>}
 
       {/* PASOS: dónde estás y qué falta. El estado se ve por color, icono y texto. */}
       <nav className="pasos" aria-label="Pasos del informe">
@@ -5078,7 +5148,7 @@ export default function App(){
   // si no se puede, se pregunta antes.
   const salir = async () => {
     if(!puedeSalir()) return;
-    if(colaFotos.total()>0 && !confirm("Hay fotos que aún no están en el informe. Si sales, se perderán. ¿Salir igualmente?")) return;
+    if(colaFotos.total()>0 && !confirm("Hay fotos o documentos que aún no están en el informe. Si sales, se perderán. ¿Salir igualmente?")) return;
     if(!await colaRef.current.todo() && !confirm("Hay cambios que no se han podido guardar. Si sales, se perderán. ¿Salir igualmente?")) return;
     colaRef.current.vaciar(); colaFotos.vaciar(); pdfsAbiertos.clear();
     handleSignOut();
@@ -5110,7 +5180,34 @@ export default function App(){
     },
   });
 
-  const handleDone = async enc => {
+  // Fotos, facturas y otros documentos del panel: se suben de tres en tres
+  // mientras el perito trabaja. Entran en el expediente esté o no abierto.
+  const casesRef = useRef(cases); casesRef.current = cases;
+  const parcheRef = useRef(null);
+  const turnosRef = useRef(null);
+  if(!turnosRef.current) turnosRef.current = crearTurnos(3);
+  const adjuntarAnexo = (casoId,item,destino) => {
+    const fn = a=>({...a,[destino]:insertarEnOrden(a[destino],item)});
+    if(parcheRef.current?.("anexos",fn,casoId)) return true;
+    const caso = casesRef.current.find(c=>c.id===casoId);
+    if(!caso) return false;
+    const nuevo = {...caso,anexos:fn(caso.anexos||{})};
+    casesRef.current = casesRef.current.map(c=>c.id===casoId?nuevo:c);
+    setCases(p=>p.map(c=>c.id===casoId?{...c,anexos:nuevo.anexos}:c));
+    colaRef.current.programar(nuevo);
+    return true;
+  };
+  const opsSubida = (casoId,listo) => ({
+    subir: foto => turnosRef.current(async ()=>{
+      await listo; await new Promise(r=>setTimeout(r)); // ya con el id de la base de datos
+      if(!colaFotos.lista(casoId).some(f=>f.id===foto.id)) throw new Error("Descartado.");
+      return subirDeCola(foto,{token:tokenRef.current,userId:userRef.current?.id,informeId:casesRef.current.find(c=>c.id===casoId)?._sbId||casoId});
+    }),
+    adjuntar: (item,foto) => adjuntarAnexo(casoId,item,foto.destino||"fotos"),
+  });
+  const reintentarSubidas = casoId => colaFotos.lista(casoId).forEach(f=>colaFotos.reintentar(casoId,f.id,opsSubida(casoId)));
+
+  const handleDone = async (enc, archivos=[]) => {
     // El editor se abre al momento con los datos extraídos. El expediente
     // conserva este id local toda la sesión (las subidas y respuestas de IA en
     // curso se identifican por él) y gana `_sbId` cuando existe en la base de
@@ -5119,7 +5216,10 @@ export default function App(){
     setPaso("encargo"); setActive(localCase); activeRef.current = localCase; setView("editor");
     setCases(p=>[localCase,...p]);
     colaRef.current.anotar(localCase);
-    await colaRef.current.ya(localCase.id);
+    const guardado = colaRef.current.ya(localCase.id);
+    const ops = opsSubida(localCase.id,guardado);
+    archivos.forEach(({archivo,destino,orden})=>colaFotos.anadir(localCase.id,archivo,ops,{destino,orden}));
+    await guardado;
   };
 
   // `seccion`: pantalla por la que se entra (Inicio lleva a la que toca).
@@ -5253,6 +5353,7 @@ export default function App(){
       if(!ok){ setAvisoInicio("No se ha podido eliminar el encargo. Revisa tu conexión y vuelve a intentarlo."); return; }
     }
     colaRef.current.olvidar(id);
+    colaFotos.lista(id).forEach(f=>colaFotos.quitar(id,f.id));
     setCases(p=>p.filter(c=>c.id!==id));
     if(active?.id===id){ setActive(null); setView('dashboard'); }
   };
@@ -5271,7 +5372,7 @@ export default function App(){
   if(view==="perfil") return <>{ventanaComentario}<PerfilPerito perfil={perfil} imagenes={imagenes} gabinete={gabinete} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <>{ventanaComentario}<UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} parcheRef={parcheRef} onReintentarSubidas={reintentarSubidas} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
     {ventanaComentario}
     <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={nav.nuevo} onOpen={openCase} onDelete={deleteCase} user={user} loading={sbLoading} perfil={perfil} nav={nav} memoria={memoriaInicioRef.current}/>

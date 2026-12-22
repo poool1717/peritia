@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 41, **logo, firma y gabinete del perito en el informe, y comentarios de los peritos**. Migración nueva `20261222150000_parte_perito.sql`, solo para el Supabase de test; pendiente de que la ejecute Pol. Sin cambios en cálculo, baremo ni coberturas. 886 tests. Rama `claude/project-thread-ykckz0`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 42, **panel de documentos y fecha de visita**: entrega 1 de la nueva metodología aprobada por Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (los datos nuevos van dentro del JSON de `encargo` y `anexos`). 904 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 41, **logo, firma y gabinete del perito en el informe, y comentarios de los peritos**. Migración nueva `20261222150000_parte_perito.sql`, solo para el Supabase de test; pendiente de que la ejecute Pol. Sin cambios en cálculo, baremo ni coberturas. 886 tests. Rama `claude/project-thread-ykckz0`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 40, **datos del tiempo fiables y para toda España**, a petición de Pol. Cambia qué se dice cuando falta un dato («Sin datos» en vez de «No»); no cambian los umbrales, el baremo, las coberturas ni Supabase. 869 tests. PR hacia `test`)
 
@@ -58,6 +60,13 @@
 ---
 
 ## Estado actual
+
+### Sesión 42 — panel de documentos (entrega 1 de 4)
+- ✅ «Nuevo encargo» abre un panel con siete cuadros: encargo y póliza (obligatorios), fecha de visita, fotos, notas, facturas y presupuestos, y otros. Se puede seguir sin póliza o sin documentos, como antes. La pantalla anterior sigue a un clic hasta validar la entrega 3.
+- ✅ La fecha de visita (`encargo.fechaVisita`, dd/mm/aaaa) sale en la vista previa, el Word y el PDF, salvo en expedientes documentales (C-1). Si falta o no cuadra, la revisión avisa sin bloquear.
+- ✅ Los archivos se suben de tres en tres mientras el perito trabaja, entran en orden aunque salga a Inicio y, si uno falla, se avisa y se puede reintentar.
+- ✅ Las notas (`encargo.notasVisita`) no salen en el informe: se ven en Causas y en Daños con un botón para copiarlas.
+- **No hace todavía:** redactar ni valorar solo (entrega 2), el informe completo editable (entrega 3) ni añadir documentos sin pisar correcciones (entrega 4). La IA no lee aún las notas, las fotos ni los otros documentos.
 
 ### Sesión 40 — verificación meteorológica
 - ✅ Resto de España con AEMET OpenData (`lib/servidor/aemet.js`). Necesita la clave gratuita `AEMET_API_KEY` en Vercel; sin ella, la app dice que no está activada. **Probado solo con respuestas simuladas.**
@@ -537,6 +546,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 ## Lo que está completado y funcionando
 
+- ✅ Panel de documentos (`components/PanelDocumentos.jsx`, `lib/dominio/panelDocumentos.js`, sesión 42), fecha de visita en el informe y pestaña «Otros» en Anexos.
 - ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37).
 - ✅ Logo y firma del perito (`lib/dominio/firmaPerito.js`, sesión 41): se suben en «Mi perfil» y salen en Word y PDF. Al exportar se puede quitar la firma. Se guardan como PNG en `perfiles`, no en el bucket. Si la base de datos no tiene las columnas (hoy, producción), la app no los ofrece y el informe sale como antes. Sin comprobar con Word real.
 - ✅ Gabinete del perito (`lib/dominio/gabinete.js`, sesión 41): nombre y dirección se ponen en «Mi perfil» y salen en cabecera, pie del PDF y visto bueno. Antes iban fijos los de GVP para todos. Sin rellenar, el informe no nombra a ningún gabinete; sin las columnas (hoy, producción), sale como antes.
@@ -628,6 +638,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Los presupuestos de Anexos no salían en la vista previa, aunque sí en Word y PDF (sesión 42) | La vista previa solo miraba las facturas | Se listan también presupuestos y otros documentos |
 | Un trozo de clave de Anthropic estaba escrito en `RESUMEN_PERITIA.md` | Se copió la clave al documentar la infraestructura | Sustituido por el nombre de la variable `ANTHROPIC_API_KEY`. El texto sigue en el historial de git; la rotación de la clave la decide Pol |
 | Una estación sin medidor de viento daba «0 km/h» y «No supera umbral» (sesión 40) | La falta de dato se convertía en 0 | Sin dato es «Sin datos»; se busca otra estación que lo mida |
 | Rachas del principio o el final del día fuera de la consulta, y hora de la racha con 1 o 2 h menos (sesión 40) | Se usaba la hora universal como si fuera la española | Se convierte a hora española |
@@ -753,6 +764,8 @@ Datos hardcodeados:
 
 ## Próximos pasos pendientes (roadmap)
 
+- [ ] Probar el panel de documentos con la IA real y con un móvil real (fotos de la galería, mala cobertura).
+- [ ] Entrega 2 de la metodología: «Generar» redacta y valora de una vez.
 - [ ] Ejecutar `20261222150000_parte_perito.sql` en el Supabase de test (lo hace Pol; se puede repetir). En producción hace falta otro permiso, antes de llevar esta versión a `main`.
 
 ### Corto plazo (próxima sesión)

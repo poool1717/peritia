@@ -22,7 +22,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 | IA | Anthropic API · modelo `claude-sonnet-4-6` |
 | Proxy API | `pages/api/claude.js` (Next.js serverless) |
 | Repositorio | `github.com/poool1717/peritia` (rama `main` = producción, rama `test` = entorno paralelo) |
-| Tests | `vitest` · `npm test` (886 tests) |
+| Tests | `vitest` · `npm test` (904 tests) |
 | CI | GitHub Actions · `.github/workflows/ci.yml` |
 
 ---
@@ -32,7 +32,8 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 ```
 peritia/
 ├── components/
-│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5282 líneas, solo interfaz)
+│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5383 líneas, solo interfaz)
+│   ├── PanelDocumentos.jsx  ← primera pantalla de un encargo nuevo: cuadros de documentos, fecha de visita y notas
 │   └── Admin.jsx            ← panel de administración (780 líneas; solo cuentas en public.admins)
 ├── lib/
 │   ├── dominio/
@@ -51,6 +52,7 @@ peritia/
 │   │   ├── gabinete.js      ← nombre y dirección del gabinete en el informe
 │   │   ├── guiaInicio.js    ← guía de primer uso y avisos de «Mi perfil»
 │   │   ├── origenDatos.js   ← página y frase del PDF de cada dato leído por la IA, y si coinciden
+│   │   ├── panelDocumentos.js ← qué entra en cada cuadro, qué falta, fecha de visita y orden de los archivos
 │   │   ├── fotosVisita.js   ← cola de fotos de la visita: ninguna se pierde si falla la subida
 │   │   ├── catastro.js      ← consulta al Catastro (desde el navegador), lectura de respuestas y referencia
 │   │   ├── direcciones.js   ← calle, número y piso de una dirección, y si el mapa ha dado esa finca
@@ -68,7 +70,7 @@ peritia/
 │   ├── domain/              ← modelo de dominio y 28 fichas de entidad
 │   └── TECHNICAL_DEBT.md    ← deudas DT-01…DT-24 con prioridad y estado
 ├── knowledge/               ← Knowledge Library: ontología, taxonomía, plantillas, fichas
-├── tests/                   ← 886 tests con vitest, incluido un caso real cerrado
+├── tests/                   ← 904 tests con vitest, incluido un caso real cerrado
 ├── .github/workflows/ci.yml ← CI: tests + balance de llaves + build en cada push y PR
 ├── vitest.config.mjs
 ├── pages/
@@ -89,7 +91,7 @@ peritia/
 └── RESUMEN_PERITIA.md       ← resumen técnico completo
 ```
 
-**Archivo principal:** `components/Peritia.jsx`. Única excepción: el panel de administración vive en `components/Admin.jsx` (zona independiente, solo para admins; recibe la paleta por props).
+**Archivo principal:** `components/Peritia.jsx`. Excepciones: el panel de administración (`components/Admin.jsx`, solo para admins) y el panel de documentos (`components/PanelDocumentos.jsx`); los dos reciben la paleta por props.
 
 **Dónde va cada cosa (desde el Sprint 4):** la lógica de negocio que no necesita
 pantalla vive en `lib/dominio/`, no en `Peritia.jsx`. Si un cálculo no necesita
