@@ -1,7 +1,11 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 38, **navegación completa y tamaño de letra único**, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase. 830 tests. Rama `claude/project-thread-rfd9za`, que incluye la PR #38; PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 40, **datos del tiempo fiables y para toda España**, a petición de Pol. Cambia qué se dice cuando falta un dato («Sin datos» en vez de «No»); no cambian los umbrales, el baremo, las coberturas ni Supabase. 869 tests. PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 39, **Catastro con direcciones abreviadas y comprobación de la finca**. Sin cambios en cálculo, baremo, coberturas ni Supabase. 852 tests. Rama `claude/project-thread-rfd9za`; PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 38, **navegación completa y tamaño de letra único**, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase. 830 tests. Rama `claude/project-thread-rfd9za`, que incluye la PR #38; PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 37, **«Mi perfil» y guía de primer uso**: pantalla para editar nombre, teléfono y DNI del perito y ventana de cuatro pasos que se abre la primera vez. Sin cambios en cálculo, baremo, coberturas ni Supabase (usa las columnas ya existentes de `perfiles`). 827 tests. Rama `claude/project-thread-ykckz0`)
 
@@ -52,6 +56,20 @@
 ---
 
 ## Estado actual
+
+### Sesión 40 — verificación meteorológica
+- ✅ Resto de España con AEMET OpenData (`lib/servidor/aemet.js`). Necesita la clave gratuita `AEMET_API_KEY` en Vercel; sin ella, la app dice que no está activada. **Probado solo con respuestas simuladas.**
+- ✅ Lo que una estación no mide ya no sale como 0. Se toma de la siguiente estación que lo mida (máximo 50 km) y se dice cuál es; si no hay, «Sin datos de viento». Una estación cuenta con al menos el 70 % de las lecturas del día.
+- ✅ Las lecturas de la XEMA vienen en hora universal: el día y la hora de la racha se calculan ahora en hora española.
+- ✅ La distancia se mide desde la finca exacta o, si no, desde el centro del municipio, y entonces pone «aprox.».
+- Límite de AEMET: no publica la lluvia por horas de días pasados. Solo se concluye «No» si en los tres días alrededor llovió menos que el umbral; si no, se recomienda pedir certificado.
+- Lógica y textos en `lib/dominio/meteo.js`; búsqueda en el mapa compartida con el Catastro en `lib/servidor/geocodificar.js`.
+
+### Sesión 39 — Catastro: direcciones abreviadas y finca comprobada
+- ✅ «Consultar Catastro» entiende direcciones como «CL MARINA 253 3º A»: separa calle, número y piso (`lib/dominio/direcciones.js`) y prueba también el nombre en catalán.
+- ✅ Solo acepta el resultado del mapa si coinciden calle, tipo de vía, número y municipio (y el código postal, si lo hay). Con dos fincas posibles no elige. Si no, pide la referencia y no rellena nada.
+- Comprobado con Nominatim real y 11 direcciones públicas: 5 encontradas, 6 piden la referencia, ninguna equivocada. Photon no contestó desde el entorno de desarrollo.
+- El piso no se usa: con varios inmuebles en la finca se sigue pidiendo la referencia de 20 caracteres.
 
 ### Sesión 38 — navegación y letra estándar
 - ✅ «Atrás» y «Adelante» del navegador o del móvil cambian de pantalla y de paso, en vez de sacar de la app. Cada pantalla tiene su dirección (`lib/dominio/rutas.js`); solo lleva el identificador interno del expediente.
@@ -606,6 +624,9 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 | Problema | Causa | Solución |
 |---|---|---|
 | Un trozo de clave de Anthropic estaba escrito en `RESUMEN_PERITIA.md` | Se copió la clave al documentar la infraestructura | Sustituido por el nombre de la variable `ANTHROPIC_API_KEY`. El texto sigue en el historial de git; la rotación de la clave la decide Pol |
+| Una estación sin medidor de viento daba «0 km/h» y «No supera umbral» (sesión 40) | La falta de dato se convertía en 0 | Sin dato es «Sin datos»; se busca otra estación que lo mida |
+| Rachas del principio o el final del día fuera de la consulta, y hora de la racha con 1 o 2 h menos (sesión 40) | Se usaba la hora universal como si fuera la española | Se convierte a hora española |
+| «Consultar Catastro» podía traer datos de otra finca: «CL ALCALA 48» de Madrid iba a Benidorm (sesión 39) | Se aceptaba el primer resultado del mapa con número, sin mirar calle ni municipio | Se comprueban calle, número y municipio |
 | «Atrás» sacaba de la app y recargar volvía a Inicio (sesión 38) | Las pantallas no tenían dirección propia | Dirección por pantalla y paso |
 | Lo escrito mientras la IA respondía se borraba, o se abría otra vez el expediente anterior (sesión 36) | El contador de tokens guardaba una copia antigua del expediente | Todo parte de la versión más reciente y, si se ha cambiado de expediente, se descarta |
 | Se perdían los cambios de los últimos 5 segundos al editar otro expediente o salir (sesión 36) | Un solo temporizador para toda la app | Una espera por expediente y guardado inmediato al volver a Inicio o salir |
@@ -730,6 +751,9 @@ Datos hardcodeados:
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
 - [ ] **Catastro:** datos y mapa comprobados por Pol con el servicio real desde una página de prueba; falta probar el botón de la app con una dirección pública, con y sin referencia.
+- [ ] **AEMET:** Pol pide la clave gratuita en opendata.aemet.es y la pone en Vercel como `AEMET_API_KEY` (*Preview*); después, probar con datos reales.
+- [ ] **Mapa de la estación:** `staticmap.openstreetmap.de` no responde; la consulta sigue sin él.
+- [ ] **Lluvia por hora de la XEMA:** se suma por hora de reloj. Un chubasco entre dos horas puede quedar repartido; Pol decide si se usa la hora móvil.
 - [ ] **Prueba manual de la navegación** en un móvil real: gesto de atrás y menú de abajo.
 - [ ] **Prueba manual de la sesión 35** en la versión de pruebas: recorrido completo con un encargo ficticio e IA real, los tres tamaños de letra, y descargar PDF y Word desde un teléfono.
 - [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
