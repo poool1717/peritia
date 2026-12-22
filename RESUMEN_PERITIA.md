@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 5282 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (780 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 5383 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (780 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -11,7 +11,7 @@
 App (Root) — auth state (user, token)
 ├── LoginScreen            — Registro / inicio de sesión (Supabase Auth)
 ├── Dashboard              — Inicio: continuar, búsqueda y tarjetas (reglas en lib/dominio/panelInicio.js)
-├── UploadEncargo          — Subida PDF encargo + póliza + extracción IA
+├── UploadEncargo          — Panel de documentos (PanelDocumentos.jsx) + extracción IA de encargo y póliza + revisión
 ├── AdminPanel (Admin.jsx) — Panel de administración (solo cuentas en public.admins)
 └── ReportEditor           — Editor principal
     ├── Cabecera           — Inicio + asegurado y referencia + Guardado + Exportar (con nº de pendientes)
@@ -22,7 +22,7 @@ App (Root) — auth state (user, token)
     ├── [Sec 2]            — Causas y circunstancias
     ├── [Sec 3]            — Valoración de daños
     ├── [Sec 4]            — Cobertura e indemnización
-    └── [Anexos]           — Fotos, catastro, Meteosim, facturas
+    └── [Anexos]           — Fotos, catastro, Meteosim, facturas, presupuestos y otros
 ```
 
 ---
