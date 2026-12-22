@@ -1,7 +1,7 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 36, continuación, **la consulta al Catastro sale del navegador del perito**, porque el Catastro rechaza a nuestro servidor. Sin cambios en cálculo, baremo, coberturas ni Supabase. 820 tests. Rama `claude/project-thread-rfd9za`)
+**Última actualización:** 22 diciembre 2026 (sesión 37, **«Mi perfil» y guía de primer uso**: pantalla para editar nombre, teléfono y DNI del perito y ventana de cuatro pasos que se abre la primera vez. Sin cambios en cálculo, baremo, coberturas ni Supabase (usa las columnas ya existentes de `perfiles`). 827 tests. Rama `claude/project-thread-ykckz0`)
 
 **Anterior:** 22 diciembre 2026 (sesión 36, **corregidos cinco fallos encontrados al probar toda la app**, tres de ellos con pérdida de datos. Sin cambios en cálculo, baremo, coberturas ni Supabase. 814 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
@@ -505,6 +505,8 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 ---
 
 ## Lo que está completado y funcionando
+
+- ✅ Mi perfil (nombre, teléfono, DNI del perito, fuera de la exportación) y guía de primer uso con botón «Ayuda» (`lib/dominio/guiaInicio.js`, sesión 37). Pendiente: logo y firma escaneada (necesitan almacenamiento en Supabase: permiso de Pol) y botón de comentarios (falta decidir dónde llegan).
 
 ### Core
 - [x] **Panel de administración — Fase 1 (sesión 22):** Inicio, Ingresos (cobros manuales), Costes y margen, Peritos (plan, cuota, notas, bloqueo), Informes (metadatos) y Ajustes. Migración aplicada en Supabase; pendiente de validar en producción tras fusionar.

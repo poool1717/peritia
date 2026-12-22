@@ -4,7 +4,7 @@ import {
   Camera, Upload, Mic, MicOff, Loader2, Check, ChevronRight, ChevronLeft, ChevronDown,
   Plus, X, Search, Home, Sparkles, Shield, Building2, Image,
   FileImage, Receipt, Save, Eye, RefreshCw, Edit3, Trash2, GripVertical,
-  ExternalLink, Mail, Info, FlaskConical, Clock,
+  ExternalLink, Mail, Info, FlaskConical, Clock, User, HelpCircle,
 } from "lucide-react";
 import AdminPanel from "./Admin";
 import { resolverSupabase } from "../lib/supabase/config.js";
@@ -26,6 +26,7 @@ import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
 import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
 import { crearColaGuardado } from "../lib/dominio/colaGuardado.js";
+import { PASOS_GUIA, guiaPendiente, marcarGuiaVista, avisosPerfil } from "../lib/dominio/guiaInicio.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
@@ -960,7 +961,67 @@ const ESTADO_LABEL = {"En curso":"En curso","Pendiente revisión":"Por revisar",
 const ESTADO_ICONO = {"En curso":FileText,"Pendiente revisión":Eye,"Finalizado":Check,"Sin guardar":AlertTriangle};
 const NOMBRE_SECCION = Object.fromEntries(SECCIONES.map(s=>[s.id,s.label]));
 
-const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,onAdmin}) => {
+// ─── GUÍA DE PRIMER USO ───────────────────────────────────────────────────────
+// Ventana con los cuatro pasos. Se abre sola la primera vez y desde «Ayuda».
+const GuiaInicio = ({onCerrar}) => (
+  <div role="dialog" aria-modal="true" aria-label="Cómo funciona PERIT.IA" style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+    <div style={{background:C.white,borderRadius:16,maxWidth:560,width:"100%",maxHeight:"90vh",overflowY:"auto",padding:"26px 24px"}}>
+      <h2 style={{fontSize:26,fontWeight:600,marginBottom:6}}>Cómo funciona PERIT.IA</h2>
+      <p style={{fontSize:17,color:C.muted,marginBottom:16}}>Cuatro pasos y el informe está listo.</p>
+      {PASOS_GUIA.map(p=><div key={p.titulo} style={{padding:"12px 0",borderTop:`1px solid ${C.border}`}}>
+        <div style={{fontSize:18,fontWeight:700}}>{p.titulo}</div>
+        <div style={{fontSize:16.5,color:C.ink,marginTop:3}}>{p.texto}</div>
+      </div>)}
+      <div style={{textAlign:"right",marginTop:18}}><button className="btn-g p" onClick={onCerrar}>Entendido</button></div>
+    </div>
+  </div>
+);
+
+// ─── MI PERFIL ────────────────────────────────────────────────────────────────
+// Nombre, teléfono y DNI del perito: salen en la firma de cada informe. Son las
+// mismas columnas de `perfiles` que ya se usan al exportar.
+const PerfilPerito = ({perfil,email,onGuardar,onVolver}) => {
+  const ini = peritoDesdePerfil(perfil);
+  const [nombre,setNombre]     = useState(ini.nombre);
+  const [telefono,setTelefono] = useState(ini.telefono);
+  const [dni,setDni]           = useState(ini.dni);
+  const [estado,setEstado]     = useState("idle"); // idle | guardando | ok | error
+  const avisos = avisosPerfil({nombre,telefono,dni});
+  const [intentado,setIntentado] = useState(false);
+  const guardar = async () => {
+    setIntentado(true);
+    if(avisos.nombre||avisos.telefono||avisos.dni) return;
+    setEstado("guardando");
+    setEstado(await onGuardar({nombre,telefono,dni})?"ok":"error");
+  };
+  const campo = (k,etq,val,set,ph) => <div style={{marginBottom:14}}>
+    <Lbl c={etq}/>
+    <input aria-label={etq} value={val} onChange={e=>{set(e.target.value);setEstado("idle");}} placeholder={ph} style={inpStyle(false)}/>
+    {intentado&&avisos[k]&&<div style={{color:C.red,fontSize:15,marginTop:4}}>{avisos[k]}</div>}
+  </div>;
+  return (
+    <div className="pantalla">
+      <header className="dash-top"><Logo/><div style={{flex:1}}/><button onClick={onVolver}><ChevronLeft size={16}/>Volver al inicio</button></header>
+      <main className="dash-main" style={{maxWidth:640}}>
+        <h1 style={{fontSize:30,fontWeight:600,marginBottom:4}}>Mi perfil</h1>
+        <p style={{color:C.muted,fontSize:17,marginBottom:16}}>Estos datos salen en la firma de tus informes. Los rellenas una vez.</p>
+        <Card>
+          {campo("nombre","Nombre completo",nombre,setNombre,"Nombre y apellidos")}
+          {campo("telefono","Teléfono",telefono,setTelefono,"Ej: 93 118 51 38")}
+          {campo("dni","DNI o NIF",dni,setDni,"Ej: 12345678Z")}
+          <div style={{fontSize:15,color:C.muted,marginBottom:14}}>Correo de acceso: {email||"—"}</div>
+          <button className="btn-g p" onClick={guardar} disabled={estado==="guardando"}>{estado==="guardando"?"Guardando…":"Guardar"}</button>
+          {estado==="ok"&&<div role="status" style={{color:C.green,fontSize:16,marginTop:10}}>Guardado. Saldrá en tus próximos informes.</div>}
+          {estado==="error"&&<div role="alert" style={{color:C.red,fontSize:16,marginTop:10}}>No se ha podido guardar. Inténtalo de nuevo.</div>}
+        </Card>
+      </main>
+    </div>
+  );
+};
+
+const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,onAdmin,onPerfil}) => {
+  const [guiaAbierta,setGuiaAbierta] = useState(()=>typeof window!=="undefined"&&guiaPendiente(window.localStorage,user?.id));
+  const cerrarGuia = () => { marcarGuiaVista(window.localStorage,user?.id); setGuiaAbierta(false); };
   const [,refrescarFotos] = useState(0);
   useEffect(()=>colaFotos.escuchar(()=>refrescarFotos(n=>n+1)),[]);
   const [dashView,setDashView] = useState("tarjetas");
@@ -1035,8 +1096,11 @@ const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,
         <TamanoLetra/>
         <span className="dash-mail">{user?.email}</span>
         {onAdmin&&<button onClick={onAdmin}><Shield size={16}/>Admin</button>}
+        <button onClick={()=>setGuiaAbierta(true)}><HelpCircle size={16}/>Ayuda</button>
+        {onPerfil&&<button onClick={onPerfil}><User size={16}/>Mi perfil</button>}
         <button onClick={onSignOut}>Salir</button>
       </header>
+      {guiaAbierta&&<GuiaInicio onCerrar={cerrarGuia}/>}
 
       <main className="dash-main">
           {aviso&&<AvisoCaja tipo="error" onCerrar={onCerrarAviso}>{aviso}</AvisoCaja>}
@@ -4985,6 +5049,15 @@ export default function App(){
   // exportación. Se guardan en el expediente (quién firmó) en la MISMA
   // actualización que el estado, para que una no pise a la otra, y en su
   // perfil si han cambiado.
+  // «Mi perfil»: guarda nombre, teléfono y DNI y dice si salió bien.
+  const guardarPerfil = async datos => {
+    if(!user?.id||!tokenRef.current) return false;
+    const d = peritoDesdePerfil(datos);
+    const r = await sbDb(`perfiles?id=eq.${user.id}`,'PATCH',d,tokenRef.current);
+    if(!Array.isArray(r)||r.length===0) return false;
+    setPerfil(p=>({...p,...d}));
+    return true;
+  };
   const markExported = async (datosPerito, formato, segundosActivos=0) => {
     if(!active) return;
     // Piloto: se anota la exportación y el tiempo activo pendiente en la misma actualización.
@@ -5019,11 +5092,12 @@ export default function App(){
   if(SIN_BD) return <><SinBDScreen/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!user && restaurando) return <><div style={{minHeight:'100vh',background:C.bg,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:14}}>Recuperando tu sesión…</div><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(!user) return <><LoginScreen onAuth={handleAuth}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="perfil") return <><PerfilPerito perfil={perfil} email={user?.email} onGuardar={guardarPerfil} onVolver={()=>setView("dashboard")}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <><UploadEncargo onDone={handleDone} onCancel={()=>setView("dashboard")} onTokens={()=>{}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={()=>setView("dashboard")} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="editor"&&active) return <><ReportEditor seccionInicial={seccionInicial} cData={active} onUpdate={updateCase} onBack={volverAInicio} user={user} token={token} perfil={perfil} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
-    <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={salir} loading={sbLoading} perfil={perfil} onAdmin={isAdmin?()=>setView("admin"):null}/>
+    <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={salir} loading={sbLoading} perfil={perfil} onAdmin={isAdmin?()=>setView("admin"):null} onPerfil={()=>setView("perfil")}/>
     <TestBadge/>
     <link rel="stylesheet" href={FONT}/>
     <style>{css}</style>
