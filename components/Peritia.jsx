@@ -24,6 +24,7 @@ import { rutaAnexo, firmarRutas, firmarCaso, resolverUrl } from "../lib/dominio/
 import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
 import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
+import { crearColaGuardado } from "../lib/dominio/colaGuardado.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
@@ -958,7 +959,7 @@ const ESTADO_LABEL = {"En curso":"En curso","Pendiente revisión":"Por revisar",
 const ESTADO_ICONO = {"En curso":FileText,"Pendiente revisión":Eye,"Finalizado":Check,"Sin guardar":AlertTriangle};
 const NOMBRE_SECCION = Object.fromEntries(SECCIONES.map(s=>[s.id,s.label]));
 
-const Dashboard = ({cases,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,onAdmin}) => {
+const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,onAdmin}) => {
   const [,refrescarFotos] = useState(0);
   useEffect(()=>colaFotos.escuchar(()=>refrescarFotos(n=>n+1)),[]);
   const [dashView,setDashView] = useState("tarjetas");
@@ -1037,6 +1038,7 @@ const Dashboard = ({cases,onNew,onOpen,onDelete,user,perfil,onSignOut,loading,on
       </header>
 
       <main className="dash-main">
+          {aviso&&<AvisoCaja tipo="error" onCerrar={onCerrarAviso}>{aviso}</AvisoCaja>}
           <div className="dash-head">
             <div>
               <h1 style={{fontSize:30,fontWeight:600,color:C.ink,lineHeight:1.2}}>{saludo(perfil?.nombre,new Date().getHours())}</h1>
@@ -1965,7 +1967,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
 };
 
 // ─── SECCIÓN 1 ────────────────────────────────────────────────────────────────
-const Sec1 = ({data,onChange,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
+const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
   const [calSug,setCalSug]     = useState("");
   const [aiLoad,setAiLoad]     = useState(false);
   const [aiErr,setAiErr]       = useState("");
@@ -1993,8 +1995,10 @@ const Sec1 = ({data,onChange,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrol
       if(r.anoConstruccion) patch.anoConstruccion = String(r.anoConstruccion);
       if(r.uso) patch.usoCatastral = r.uso;
     }
-    if(Object.keys(patch).length) onChange({...data,...patch});
+    // Al volver de la consulta se escribe sobre lo más reciente, no sobre lo que había al pulsar.
+    if(Object.keys(patch).length) onPatch(s1=>({...s1,...patch}));
     if(!r.ok) setCatErr(r.error||"No se encontraron datos catastrales para esta dirección.");
+    else if(r.aviso) setCatErr(r.aviso);
     else if(r.varias) setCatErr(`El Catastro devuelve ${r.unidades} inmuebles en esta parcela. No he rellenado superficie ni año: escribe en «Referencia Catastral» la de 20 caracteres del inmueble asegurado y vuelve a consultar.`);
     if(r.imagen && onAutoAnexo){
       try { await onAutoAnexo("catastro", r.imagen, `catastro-${(r.refCatastral||enc.numReferencia||'captura')}.png`, "Documento"); setCatOk(true); }
@@ -2084,7 +2088,7 @@ ${reglasRedaccionIA(enc)}`,
           // E1: si la IA falla, el texto del perito se queda como estaba.
           const r = respuestaTextoIA(t, data.textoInstant);
           if(r.error) setAiErr(r.error);
-          else onChange({...data,textoInstant:r.texto});
+          else onPatch(s1=>({...s1,textoInstant:r.texto}));
           setAiLoad(false);
         }} disabled={aiLoad}>
           {aiLoad?<><Spin/>Mejorando…</>:<><Sparkles size={12}/>Mejorar</>}
@@ -2313,7 +2317,7 @@ ${reglasRedaccionIA(enc)}`,
 };
 
 // ─── SECCIÓN 2 ────────────────────────────────────────────────────────────────
-const Sec2 = ({data,onChange,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
+const Sec2 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
   const [improving,setImproving] = useState(false);
   const [saved,setSaved]         = useState(false);
   const [meteoLoad,setMeteoLoad] = useState(false);
@@ -2349,7 +2353,7 @@ ${reglasRedaccionIA(enc)}`,
     ).catch(()=>null);
     // E1: los datos medidos se guardan igualmente; el párrafo, solo si la IA respondió bien.
     const errTexto = mensajeErrorIA(texto);
-    onChange({...data, meteo:{...d, texto:errTexto?"":texto}});
+    onPatch(s2=>({...s2, meteo:{...d, texto:errTexto?"":texto}}));
     if(errTexto) setMeteoErr("Datos meteorológicos obtenidos, pero no se ha podido redactar el párrafo: "+errTexto);
     setMeteoLoad(false);
     if(d.imagen && onAutoAnexo){
@@ -2373,7 +2377,7 @@ ${reglasRedaccionIA(enc)}`,
     // E1: un error de la IA no sustituye al texto que ya había.
     const r = respuestaTextoIA(text, data.textoAI);
     if(r.error) setIaErr(r.error);
-    else onChange({...data,textoAI:r.texto,aiApplied:false});
+    else onPatch(s2=>({...s2,textoAI:r.texto,aiApplied:false}));
     setImproving(false);
   };
 
@@ -4498,12 +4502,20 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
     const t = setInterval(()=>c.tic(),5000);
     return ()=>{ ev.forEach(e=>window.removeEventListener(e,act)); clearInterval(t); };
   },[]);
-  const onUpdate = u => { const s=cronoRef.current.retirar(); onUpdateCaso(s>0?conMedicion(u,m=>sumarActivo(m,s)):u); };
-  const onBack = () => { const s=cronoRef.current.retirar(); if(s>0) onUpdateCaso(conMedicion(cData,m=>sumarActivo(m,s))); onBackCaso(); };
+  // El expediente más reciente, también entre un cambio y el siguiente repintado:
+  // todo lo que se guarda parte de aquí, para que nada pise un cambio anterior.
+  const cDataRef = useRef(cData); cDataRef.current = cData;
+  const onUpdate = u => {
+    const s=cronoRef.current.retirar();
+    const nuevo = s>0?conMedicion(u,m=>sumarActivo(m,s)):u;
+    cDataRef.current = nuevo; onUpdateCaso(nuevo);
+  };
+  const onBack = () => { const s=cronoRef.current.retirar(); if(s>0) onUpdateCaso(conMedicion(cDataRef.current,m=>sumarActivo(m,s))); onBackCaso(); };
   const tokens = cData.tokenStats||{i:0,o:0};
   const costEur = ((tokens.i||0)/1e6*3+(tokens.o||0)/1e6*15)*1.08;
-  const addTokens = (i,o) => onUpdate({...cData,tokenStats:{i:(tokens.i||0)+i,o:(tokens.o||0)+o}});
-  const upd = (key,val) => onUpdate({...cData,[key]:val});
+  // Llega cuando la IA responde, que puede ser con el perito ya en otra cosa.
+  const addTokens = (i,o) => updLatest("tokenStats", t=>({i:(t.i||0)+i,o:(t.o||0)+o}), cData.id);
+  const upd = (key,val) => onUpdate({...cDataRef.current,[key]:val});
   // Para cambios que llegan tarde (al terminar una subida a Storage): se
   // aplican sobre el expediente MÁS RECIENTE, no sobre el del momento en que
   // empezó la subida. Con `upd` se pisarían los cambios hechos mientras tanto
@@ -4514,19 +4526,19 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
   // empezar). Si el perito ya ha salido o ha pasado a otro expediente, se
   // descarta: la factura queda sin `url` y, al volver, muestra el aviso
   // "Sin guardar". La regla vive en lib/dominio/escrituraTardia.js.
-  const cDataRef = useRef(cData); cDataRef.current = cData;
   const editorAbiertoRef = useRef(true);
   useEffect(()=>{ editorAbiertoRef.current = true; return ()=>{ editorAbiertoRef.current = false; }; },[]);
   const updLatest = (key, fn, idOrigen) => {
     const nuevo = aplicarEscrituraTardia({actual:cDataRef.current, idOrigen, editorAbierto:editorAbiertoRef.current, clave:key, fn});
-    // La referencia se adelanta al repintado: dos fotos que terminan de subir a
-    // la vez no pueden pisarse.
-    if(nuevo){ cDataRef.current = nuevo; onUpdate(nuevo); }
+    if(nuevo) onUpdate(nuevo);
+    return !!nuevo;
   };
   // Sube una captura automática (Catastro/XEMA) y la añade a Anexos sin pasar por el editor de esa sección.
   const addAutoAnexo = async (tab,dataUrl,name,cat) => {
     const item = await uploadAutoAnexo(dataUrl,{name,tab,cat,token,userId:user?.id,informeId:cData._sbId||cData.id});
-    onUpdate({...cData,anexos:{...(cData.anexos||{}),[tab]:[...((cData.anexos||{})[tab]||[]),item]}});
+    // Sobre lo más reciente: la consulta acaba de rellenar sus datos en la sección.
+    // Si el perito ya ha salido, no se añade y el archivo subido se borra.
+    if(!updLatest("anexos", a=>({...a,[tab]:[...(a[tab]||[]),item]}), cData.id)) borrarArchivoAnexo(item, token);
     return item;
   };
 
@@ -4554,9 +4566,9 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack:onBackCaso,user,token,
   const renderSec = () => {
     switch(sec){
       case "informe": return <SecInforme enc={cData.encargo||{}} perfil={perfil} s1={cData.s1||{}} s2={cData.s2||{}} s3={cData.s3||{}} s4={cData.s4||{}} anexos={cData.anexos||{}} onGoTo={setSec} token={token}/>;
-      case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>onUpdate({...cData,encargo:enc})} onNext={()=>setSec("s1")} onSave={handleSave} scrollRef={contentRef}/>;
-      case "s1": return <Sec1 data={cData.s1||{}} onChange={v=>upd("s1",v)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
-      case "s2": return <Sec2 data={cData.s2||{}} onChange={v=>upd("s2",v)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
+      case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>upd("encargo",enc)} onNext={()=>setSec("s1")} onSave={handleSave} scrollRef={contentRef}/>;
+      case "s1": return <Sec1 data={cData.s1||{}} onChange={v=>upd("s1",v)} onPatch={fn=>updLatest("s1",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
+      case "s2": return <Sec2 data={cData.s2||{}} onChange={v=>upd("s2",v)} onPatch={fn=>updLatest("s2",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
       case "s3": return <Sec3 data={cData.s3||{}} onChange={v=>upd("s3",v)} onPatch={fn=>updLatest("s3",fn,cData.id)} enc={cData.encargo||{}} s1={cData.s1||{}} token={token} userId={user?.id} informeId={cData._sbId||cData.id} {...commonProps}/>;
       case "s4": return <Sec4 data={cData.s4||{}} onChange={v=>upd("s4",v)} enc={cData.encargo||{}} s1={cData.s1||{}} s3={cData.s3||{}} anexos={cData.anexos||{}} {...commonProps}/>;
       case "anexos": return <SecAnexos data={cData.anexos||{}} onChange={v=>upd("anexos",v)} onPatch={fn=>updLatest("anexos",fn,cData.id)} casoId={cData.id} s3={cData.s3||{}} onPrev={goPrev} onNext={goNext} onSave={handleSave} token={token} userId={user?.id} informeId={cData._sbId||cData.id} scrollRef={contentRef}/>;
@@ -4770,13 +4782,17 @@ export default function App(){
   const [sbLoading,setSbLoading]   = useState(false);
   useEffect(()=>{ aplicarTamano(leerTamano(almacenLetra())); },[]);
   const [saveState,setSaveState]   = useState("idle"); // idle | saving | saved | error
-  const sbSaveTimer = useRef(null);
-  const dirtyRef = useRef(false); // true = hay cambios pendientes de guardar en Supabase
+  const activeRef = useRef(active); activeRef.current = active;
+  // Cambios sin guardar de cada expediente (autoguardado a los 5 s). Ver lib/dominio/colaGuardado.js.
+  const guardarRef = useRef(null);
+  const colaRef = useRef(null);
+  if(!colaRef.current) colaRef.current = crearColaGuardado({guardar:u=>guardarRef.current(u)});
+  const [avisoInicio,setAvisoInicio] = useState("");
 
   // Aviso del navegador si se cierra la pestaña con cambios sin guardar
-  // (ventana del debounce o guardado fallido).
+  // (espera del autoguardado o guardado fallido).
   useEffect(()=>{
-    const h = e => { if(dirtyRef.current||colaFotos.total()>0){ e.preventDefault(); e.returnValue=""; } };
+    const h = e => { if(colaRef.current.pendientes()>0||colaFotos.total()>0){ e.preventDefault(); e.returnValue=""; } };
     window.addEventListener("beforeunload",h);
     return ()=>window.removeEventListener("beforeunload",h);
   },[]);
@@ -4851,10 +4867,12 @@ export default function App(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
 
-  // Salir con fotos sin subir las perdería: se pregunta antes.
-  const salir = () => {
+  // Salir con fotos sin subir o cambios sin guardar los perdería: se guarda y,
+  // si no se puede, se pregunta antes.
+  const salir = async () => {
     if(colaFotos.total()>0 && !confirm("Hay fotos que aún no están en el informe. Si sales, se perderán. ¿Salir igualmente?")) return;
-    colaFotos.vaciar(); pdfsAbiertos.clear();
+    if(!await colaRef.current.todo() && !confirm("Hay cambios que no se han podido guardar. Si sales, se perderán. ¿Salir igualmente?")) return;
+    colaRef.current.vaciar(); colaFotos.vaciar(); pdfsAbiertos.clear();
     handleSignOut();
   };
   const handleSignOut = () => { borrarSesionGuardada(almacenSesion(), SB_URL); setUser(null); setToken(null); setAuthToken(''); refreshRef.current={rt:null,exp:0}; setIsAdmin(false); setPerfil({}); setPerfilListo(false); setCases([]); setActive(null); setView('dashboard'); };
@@ -4890,54 +4908,54 @@ export default function App(){
     // curso se identifican por él) y gana `_sbId` cuando existe en la base de
     // datos. Hasta entonces el editor muestra que NO está guardado.
     const localCase = {id:'local_'+Date.now(),encargo:enc,s1:{},s2:{},s3:{},s4:{},anexos:{},tokenStats:{i:0,o:0},estado:'borrador'};
-    setSeccionInicial("encargo"); setActive(localCase); setView("editor");
+    setSeccionInicial("encargo"); setActive(localCase); activeRef.current = localCase; setView("editor");
     setCases(p=>[localCase,...p]);
-    dirtyRef.current = true;
-    if(tokenRef.current && userRef.current?.id) await saveToSb(localCase);
-    else setSaveState("error");
+    colaRef.current.anotar(localCase);
+    await colaRef.current.ya(localCase.id);
   };
 
   // `seccion`: pantalla por la que se entra (Inicio lleva a la que toca).
-  const openCase  = (c,seccion) => { setSeccionInicial(seccion||"encargo"); setActive(c); setView("editor"); };
+  const openCase  = (c,seccion) => { setAvisoInicio(""); setSaveState(colaRef.current.haFallado(c.id)?"error":"idle"); setSeccionInicial(seccion||"encargo"); setActive(c); setView("editor"); };
 
   // Guarda en Supabase y confirma el resultado. Devuelve true si se guardó de
   // verdad. Si el expediente aún no existe en la base de datos, lo crea (o
   // reintenta crearlo) y le añade su `_sbId` sobre el estado más reciente.
+  // El indicador de la cabecera solo habla del expediente abierto.
   const saveToSb = async (u) => {
-    if(!u||!tokenRef.current) { setSaveState("error"); return false; }
-    setSaveState("saving");
+    const estado = e => { if(activeRef.current?.id===u.id) setSaveState(e); };
+    if(!tokenRef.current||!userRef.current?.id) { estado("error"); return false; }
+    estado("saving");
     const {ok, sbId} = await guardadorRef.current(u);
     if(ok && !u._sbId){
       setActive(a=>marcarPersistido(a,u.id,sbId));
       setCases(p=>p.map(c=>marcarPersistido(c,u.id,sbId)));
     }
-    if(ok) dirtyRef.current = false;
-    setSaveState(ok?"saved":"error");
+    estado(ok?"saved":"error");
     if(ok) setTimeout(()=>setSaveState(s=>s==="saved"?"idle":s),2500);
     return ok;
   };
+  guardarRef.current = saveToSb;
 
   const updateCase = u => {
     // La fecha solo ordena la lista de Inicio; la definitiva la pone la base de datos.
     setActive(u); setCases(p=>p.map(c=>c.id===u.id?{...u,updatedAt:new Date().toISOString()}:c));
     // También sin `_sbId`: el siguiente guardado reintenta crear el expediente.
-    dirtyRef.current = true;
-    if(tokenRef.current){
-      clearTimeout(sbSaveTimer.current);
-      sbSaveTimer.current = setTimeout(() => saveToSb(u), 5000);
-    }
+    colaRef.current.programar(u);
   };
 
   // Guardado inmediato (botón "Guardar cambios"): cancela el debounce y
   // persiste ya, devolviendo el resultado real para reflejarlo en la UI.
   const flushSave = () => {
-    clearTimeout(sbSaveTimer.current);
-    return saveToSb(active);
+    if(!active) return Promise.resolve(true);
+    colaRef.current.anotar(active);
+    return colaRef.current.ya(active.id);
   };
+  // Al volver a Inicio no se espera al autoguardado.
+  const volverAInicio = () => { if(active) colaRef.current.ya(active.id); setView("dashboard"); };
 
   // Marca el expediente como exportado (PDF o Word, cualquiera de las dos)
-  // reutilizando el mismo mecanismo de guardado que el autosave (saveToSb
-  // sobre informes.estado). Un fallo de red no interrumpe la exportación:
+  // reutilizando el mismo mecanismo de guardado que el autosave (la cola
+  // de guardado). Un fallo de red no interrumpe la exportación:
   // el documento ya se generó en el cliente antes de llamar a esta función;
   // aquí solo queda reflejado en saveState ("error"), igual que el autosave.
   //
@@ -4960,16 +4978,18 @@ export default function App(){
     }
     setActive(updated);
     setCases(p=>p.map(c=>c.id===updated.id?updated:c));
-    if(tokenRef.current){
-      clearTimeout(sbSaveTimer.current);
-      dirtyRef.current = true;
-      await saveToSb(updated);
-    }
+    colaRef.current.anotar(updated);
+    await colaRef.current.ya(updated.id);
   };
 
   const deleteCase = async id => {
     const cas = cases.find(c=>c.id===id);
-    if(cas?._sbId&&token) await sbDb(`informes?id=eq.${cas._sbId}`,'DELETE',null,token);
+    setAvisoInicio("");
+    if(cas?._sbId){
+      const ok = await sbDb(`informes?id=eq.${cas._sbId}`,'DELETE',null,tokenRef.current).catch(()=>null);
+      if(!ok){ setAvisoInicio("No se ha podido eliminar el encargo. Revisa tu conexión y vuelve a intentarlo."); return; }
+    }
+    colaRef.current.olvidar(id);
     setCases(p=>p.filter(c=>c.id!==id));
     if(active?.id===id){ setActive(null); setView('dashboard'); }
   };
@@ -4979,9 +4999,9 @@ export default function App(){
   if(!user) return <><LoginScreen onAuth={handleAuth}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <><UploadEncargo onDone={handleDone} onCancel={()=>setView("dashboard")} onTokens={()=>{}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={()=>setView("dashboard")} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <><ReportEditor seccionInicial={seccionInicial} cData={active} onUpdate={updateCase} onBack={()=>setView("dashboard")} user={user} token={token} perfil={perfil} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(view==="editor"&&active) return <><ReportEditor seccionInicial={seccionInicial} cData={active} onUpdate={updateCase} onBack={volverAInicio} user={user} token={token} perfil={perfil} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
-    <Dashboard cases={cases} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={salir} loading={sbLoading} perfil={perfil} onAdmin={isAdmin?()=>setView("admin"):null}/>
+    <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={()=>setView("upload")} onOpen={openCase} onDelete={deleteCase} user={user} onSignOut={salir} loading={sbLoading} perfil={perfil} onAdmin={isAdmin?()=>setView("admin"):null}/>
     <TestBadge/>
     <link rel="stylesheet" href={FONT}/>
     <style>{css}</style>

@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 35, **nuevo encargo, editor por pasos, pantalla de exportar y tamaño de letra** (fases B, C y D del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 803 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 36, **corregidos cinco fallos encontrados al probar toda la app**, tres de ellos con pérdida de datos. Sin cambios en cálculo, baremo, coberturas ni Supabase. 814 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 35, **nuevo encargo, editor por pasos, pantalla de exportar y tamaño de letra** (fases B, C y D del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 803 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 34, **los importes con punto de miles y sin decimales se leen bien**: «25.000» son 25.000 €, no 25 €. Corregido a petición expresa de Pol. Cambia la lectura de importes, no las fórmulas ni el baremo. 791 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
@@ -46,6 +48,14 @@
 ---
 
 ## Estado actual
+
+### Sesión 36 — cinco fallos encontrados al probar toda la app
+- ✅ Lo que se escribe mientras la IA responde ya no se borra, ni reaparece el expediente anterior.
+- ✅ Cada expediente tiene su propia espera de guardado (`lib/dominio/colaGuardado.js`). Al volver a Inicio y al salir se guarda ya; si no se puede, se pregunta antes de salir.
+- ✅ La captura del Catastro o del tiempo ya no borra los datos que la propia consulta acaba de rellenar.
+- ✅ Si falla el borrado de un encargo, sigue en la lista y se avisa.
+- ✅ Si el Catastro no responde, se dice y se remite a la consulta manual (antes, con referencia, la app decía que había ido bien).
+- **Causa del Catastro sin demostrar:** la hipótesis es que rechaza servidores de fuera de Europa. `vercel.json` ejecuta solo esa consulta desde París (`cdg1`); hay que comprobarlo en la versión desplegada.
 
 ### Sesión 35 — nuevo encargo, editor por pasos, exportar y tamaño de letra (fases B, C y D)
 - **Nuevo encargo:** dos zonas grandes para encargo y póliza, avance real de la lectura (encargo, póliza, datos) y pantalla «Esto es lo que he encontrado. ¿Está bien?», con los campos leídos por la IA en azul y un aviso de lo que falta o conviene comprobar. También se puede «Rellenar sin documentos».
@@ -578,6 +588,11 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Lo escrito mientras la IA respondía se borraba, o se abría otra vez el expediente anterior (sesión 36) | El contador de tokens guardaba una copia antigua del expediente | Todo parte de la versión más reciente y, si se ha cambiado de expediente, se descarta |
+| Se perdían los cambios de los últimos 5 segundos al editar otro expediente o salir (sesión 36) | Un solo temporizador para toda la app | Una espera por expediente y guardado inmediato al volver a Inicio o salir |
+| Al llegar el mapa del Catastro o del tiempo se borraban los datos recién rellenados (sesión 36) | La captura se añadía sobre una copia antigua | Se añade sobre la versión más reciente |
+| Un encargo que no se podía eliminar desaparecía y volvía al recargar (sesión 36) | No se miraba la respuesta del borrado | Sigue en la lista y sale un aviso |
+| Con el Catastro caído, la app decía «datos añadidos» (sesión 36) | El proxy devolvía éxito sin datos | Devuelve error y remite a la consulta manual |
 | Al pulsar PDF, el botón decía «Abierto en nueva pestaña» y el error pedía activar ventanas emergentes (sesión 35) | Texto antiguo: el PDF sale por la ventana de imprimir | El botón explica «elige Guardar como PDF» |
 | Un capital o una franquicia escritos «25.000» se leían como 25 € y salía un infraseguro falso (sesión 34) | `parseCap` tomaba el punto como decimal si no había coma | Los grupos de tres cifras tras punto son miles; los campos de importe enseñan lo mismo que usa el cálculo |
 | Dos subidas de anexos a la vez, o salir durante una, podían perder archivos o pisar otros cambios (sesión 33) | Al terminar, `addFiles` escribía sobre los anexos de cuando empezó | Escribe sobre los más recientes (`updLatest`); si el expediente está cerrado, entran al volver |
@@ -694,6 +709,7 @@ Datos hardcodeados:
 
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
+- [ ] **Catastro en la versión desplegada:** comprobar que responde desde la región europea; si no, buscar otra causa.
 - [ ] **Prueba manual de la sesión 35** en la versión de pruebas: recorrido completo con un encargo ficticio e IA real, los tres tamaños de letra, y descargar PDF y Word desde un teléfono.
 - [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
 - [ ] **Revisar expedientes de prueba creados antes de la sesión 34:** si un capital se guardó ya como 25 en vez de 25.000, no se corrige solo; hay que reescribirlo en Datos del Encargo.
