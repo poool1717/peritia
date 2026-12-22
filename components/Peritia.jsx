@@ -21,6 +21,7 @@ import {
 import { avisosDelRiesgo, UMBRAL_INFRASEGURO_SOSPECHOSO } from "../lib/dominio/alertas.js";
 import { facturaPerdida, tieneArchivoEnMemoria, facturaSec3ParaExportar, fuentesDeFacturas, adjuntarUrlsSubidas } from "../lib/dominio/facturas.js";
 import { rutaAnexo, firmarRutas, firmarCaso, resolverUrl } from "../lib/dominio/anexosAlmacen.js";
+import { consultarInmueble } from "../lib/dominio/catastro.js";
 import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
 import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
@@ -1966,6 +1967,26 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
   );
 };
 
+// Red de la consulta al Catastro: sale del navegador porque el Catastro rechaza a nuestro
+// servidor. Solo buscar la dirección en el mapa pasa por /api/catastro.
+const redCatastro = {
+  leer: async url => {
+    const r = await fetch(url,{signal:AbortSignal.timeout(15000)});
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.text();
+  },
+  leerImagen: async url => {
+    const r = await fetch(url,{signal:AbortSignal.timeout(20000)});
+    const blob = await r.blob();
+    // Si algo falla, el servicio de mapas contesta con un texto en vez de una imagen.
+    if(!r.ok||!blob.type.startsWith("image/")) throw new Error("El Catastro no ha devuelto un mapa");
+    return new Promise((ok,mal)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=mal; f.readAsDataURL(blob); });
+  },
+  geocodificar: encargo => fetch('/api/catastro',{
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(encargo)
+  }).then(r=>r.json()),
+};
+
 // ─── SECCIÓN 1 ────────────────────────────────────────────────────────────────
 const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
   const [calSug,setCalSug]     = useState("");
@@ -1973,21 +1994,22 @@ const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
   const [aiErr,setAiErr]       = useState("");
   const [catLoad,setCatLoad]   = useState(false);
   const [catErr,setCatErr]     = useState("");
-  const [catOk,setCatOk]       = useState(false);
+  const [catOk,setCatOk]       = useState("");
   const s = f => v => onChange({...data,[f]:v});
   const esInstant = enc.tipoEncargo==="INSTANT_PAYMENT";
 
   // Consulta automática al Catastro: dirección -> referencia, superficie, año + captura de cartografía
   const consultarCatastro = async () => {
-    setCatErr(""); setCatOk(false);
+    setCatErr(""); setCatOk("");
     if(!enc.lugarIntervencion && !enc.municipio && !data.refCatastral){ setCatErr("Falta la referencia catastral o la dirección del lugar de intervención en los Datos del Encargo."); return; }
     setCatLoad(true);
-    const r = await fetch('/api/catastro', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({direccion:enc.lugarIntervencion||"",municipio:enc.municipio||"",provincia:enc.provincia||"",cp:enc.codigoPostal||"",refCatastral:data.refCatastral||""})
-    }).then(r=>r.json()).catch(()=>({ok:false,error:"Error de conexión con el Catastro."}));
+    const r = await consultarInmueble(
+      {direccion:enc.lugarIntervencion||"",municipio:enc.municipio||"",provincia:enc.provincia||"",cp:enc.codigoPostal||"",refCatastral:data.refCatastral||""},
+      redCatastro
+    ).catch(()=>({ok:false,error:"Error de conexión con el Catastro."}));
     setCatLoad(false);
     if(!r || (!r.ok && !r.imagen)){ setCatErr(r?.error||"No se pudieron obtener datos del Catastro."); return; }
+    const finca = r.direccionCatastral?` (${r.direccionCatastral})`:"";
     const patch = {};
     if(r.ok){
       if(r.refCatastral) patch.refCatastral = r.refCatastral;
@@ -2001,9 +2023,9 @@ const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
     else if(r.aviso) setCatErr(r.aviso);
     else if(r.varias) setCatErr(`El Catastro devuelve ${r.unidades} inmuebles en esta parcela. No he rellenado superficie ni año: escribe en «Referencia Catastral» la de 20 caracteres del inmueble asegurado y vuelve a consultar.`);
     if(r.imagen && onAutoAnexo){
-      try { await onAutoAnexo("catastro", r.imagen, `catastro-${(r.refCatastral||enc.numReferencia||'captura')}.png`, "Documento"); setCatOk(true); }
+      try { await onAutoAnexo("catastro", r.imagen, `catastro-${(r.refCatastral||enc.numReferencia||'captura')}.png`, "Documento"); if(r.ok) setCatOk(`Datos y mapa del Catastro añadidos${finca}.`); }
       catch(e){ setCatErr(prev=>[prev,"No se pudo adjuntar la captura a Anexos: "+e.message].filter(Boolean).join(' · ')); }
-    } else if(r.ok){ setCatOk(true); }
+    } else if(r.ok){ setCatOk(`Datos del Catastro añadidos${finca}. El mapa no se ha podido traer.`); }
   };
 
   // Auto-fill from póliza extraction on mount
@@ -2166,7 +2188,7 @@ ${reglasRedaccionIA(enc)}`,
           {catLoad?<><Spin/>Consultando Catastro…</>:<><FileImage size={13}/>Consultar Catastro</>}
         </Btn>
         {catErr&&<div style={{background:C.orangeBg,border:"1px solid #FED7AA",borderRadius:6,padding:"8px 10px",marginTop:8,fontSize:13,color:C.orange}}>{catErr}</div>}
-        {catOk&&!catErr&&<div style={{background:C.greenBg,border:"1px solid #A7F3D0",borderRadius:6,padding:"8px 10px",marginTop:8,fontSize:13,color:C.green,display:"flex",alignItems:"center",gap:6}}><Check size={12}/>Datos y captura del Catastro añadidos (revisa los campos y los Anexos).</div>}
+        {catOk&&!catErr&&<div style={{background:C.greenBg,border:"1px solid #A7F3D0",borderRadius:6,padding:"8px 10px",marginTop:8,fontSize:13,color:C.green,display:"flex",alignItems:"center",gap:6}}><Check size={12}/>{catOk} Comprueba que es el inmueble asegurado.</div>}
         <a href={`https://www1.sedecatastro.gob.es/cartografia/mapa.aspx?buscar=S&del=&muni=&cp=${encodeURIComponent(enc.lugarIntervencion||"")}`}
           target="_blank" rel="noreferrer"
           style={{display:"flex",alignItems:"center",gap:8,background:C.white,color:C.blue,border:`1px solid ${C.border}`,borderRadius:7,

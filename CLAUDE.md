@@ -22,7 +22,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 | IA | Anthropic API · modelo `claude-sonnet-4-6` |
 | Proxy API | `pages/api/claude.js` (Next.js serverless) |
 | Repositorio | `github.com/poool1717/peritia` (rama `main` = producción, rama `test` = entorno paralelo) |
-| Tests | `vitest` · `npm test` (814 tests) |
+| Tests | `vitest` · `npm test` (820 tests) |
 | CI | GitHub Actions · `.github/workflows/ci.yml` |
 
 ---
@@ -32,7 +32,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 ```
 peritia/
 ├── components/
-│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5009 líneas, solo interfaz)
+│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5031 líneas, solo interfaz)
 │   └── Admin.jsx            ← panel de administración (762 líneas; solo cuentas en public.admins)
 ├── lib/
 │   ├── dominio/
@@ -49,7 +49,7 @@ peritia/
 │   │   ├── tamanoLetra.js   ← tamaño de letra elegido por el perito (se recuerda en el navegador)
 │   │   ├── origenDatos.js   ← página y frase del PDF de cada dato leído por la IA, y si coinciden
 │   │   ├── fotosVisita.js   ← cola de fotos de la visita: ninguna se pierde si falla la subida
-│   │   ├── catastro.js      ← lectura de las respuestas del Catastro y validación de la referencia
+│   │   ├── catastro.js      ← consulta al Catastro (desde el navegador), lectura de respuestas y referencia
 │   │   ├── anexosAlmacen.js ← ruta de cada archivo del bucket y enlaces firmados (DT-11)
 │   │   └── revisionInforme.js ← revisión antes de exportar: errores confirmados y avisos
 │   ├── supabase/
@@ -62,7 +62,7 @@ peritia/
 │   ├── domain/              ← modelo de dominio y 28 fichas de entidad
 │   └── TECHNICAL_DEBT.md    ← deudas DT-01…DT-24 con prioridad y estado
 ├── knowledge/               ← Knowledge Library: ontología, taxonomía, plantillas, fichas
-├── tests/                   ← 814 tests con vitest, incluido un caso real cerrado
+├── tests/                   ← 820 tests con vitest, incluido un caso real cerrado
 ├── .github/workflows/ci.yml ← CI: tests + balance de llaves + build en cada push y PR
 ├── vitest.config.mjs
 ├── pages/
@@ -71,7 +71,7 @@ peritia/
 │   └── api/
 │       ├── claude.js        ← proxy seguro Anthropic API
 │       ├── meteocat.js      ← proxy datos abiertos XEMA/Meteocat (Sec2) + captura de mapa
-│       └── catastro.js      ← proxy Sede Electrónica del Catastro (Sec1) + captura WMS
+│       └── catastro.js      ← busca en el mapa la dirección del encargo (Sec1); al Catastro lo consulta el navegador
 ├── supabase/
 │   └── migrations/          ← migraciones SQL (esquema base, bucket Storage, RLS, etc.)
 ├── package.json
