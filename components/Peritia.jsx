@@ -23,6 +23,7 @@ import { avisosDelRiesgo, UMBRAL_INFRASEGURO_SOSPECHOSO } from "../lib/dominio/a
 import { facturaPerdida, tieneArchivoEnMemoria, facturaSec3ParaExportar, fuentesDeFacturas, adjuntarUrlsSubidas } from "../lib/dominio/facturas.js";
 import { rutaAnexo, firmarRutas, firmarCaso, resolverUrl } from "../lib/dominio/anexosAlmacen.js";
 import { consultarInmueble } from "../lib/dominio/catastro.js";
+import { meteoSupera, columnasMeteo, avisoMeteo, datosParaRedactar, fuenteMeteo } from "../lib/dominio/meteo.js";
 import { aplicarEscrituraTardia } from "../lib/dominio/escrituraTardia.js";
 import { fraseComparecencia, normalizarModalidad, modalidadInicial, muestraCapitalesAsegurados } from "../lib/dominio/informe.js";
 import { crearGuardador, marcarPersistido } from "../lib/dominio/guardado.js";
@@ -216,25 +217,16 @@ const iaError = parsed => {
   return null;
 };
 
-// ─── METEO XEMA (datos abiertos Meteocat) ────────────────────────────────────
+// ─── METEO (XEMA y AEMET; cálculo y textos en lib/dominio/meteo.js) ────────────────────────────────────
 // Detecta si el siniestro es de tipo atmosférico (viento, lluvia, pedrisco, nieve…)
-// Solo se considera atmosférico (y se muestra la verificación XEMA) cuando la
+// Solo se considera atmosférico (y se muestra la verificación meteorológica) cuando la
 // GARANTÍA AFECTADA es Atmosféricos o Riesgos Extensivos (criterio del perito).
 const esSiniestroAtmosferico = enc => {
   const g = `${enc?.garantia||""} ${enc?.coberturaInferida||""}`.toLowerCase();
   return /atmosf|extensiv|rgext/.test(g);
 };
-// Causas atmosféricas presentes según el encargo (para evaluar el umbral correcto)
-const causasMeteo = enc => {
-  const t = `${enc?.causa||""} ${enc?.descripcionSiniestro||""} ${enc?.garantia||""}`.toLowerCase();
-  return {
-    viento:   /viento|vent\b|r[aá]fag|ratxa|temporal|vendaval/.test(t),
-    lluvia:   /lluvia|pluja|precipitaci|agua de lluvia|inundaci|tromba/.test(t),
-    pedrisco: /pedrisco|granizo|calamarsa/.test(t),
-  };
-};
 // Llama al proxy /api/meteocat con los datos del encargo
-const fetchMeteoXEMA = async enc => {
+const fetchMeteo = async enc => {
   const res = await fetch("/api/meteocat",{
     method:"POST", headers:{"Content-Type":"application/json"},
     body: JSON.stringify({
@@ -244,31 +236,12 @@ const fetchMeteoXEMA = async enc => {
   });
   return res.json();
 };
-// ¿Los valores medidos superan los umbrales de la póliza? Se evalúa SOLO el
-// umbral correspondiente a la causa del siniestro (viento / lluvia / pedrisco).
-const meteoSupera = (m, enc) => {
-  const c = causasMeteo(enc);
-  const anyCausa = c.viento||c.lluvia||c.pedrisco;
-  const uv = parseFloat(enc?.umbralViento)||0, ul = parseFloat(enc?.umbralLluvia)||0;
-  const evalViento = (anyCausa? c.viento : true) && uv>0;
-  const evalLluvia = (anyCausa? (c.lluvia||c.pedrisco) : true) && ul>0;
-  const sv = evalViento && (m?.rachaMax>=uv);
-  const sl = evalLluvia && (m?.precipMaxHoraria>=ul);
-  let label = "—";
-  if(evalViento||evalLluvia) label = sv&&sl?"Sí (viento y lluvia)":sv?"Sí (viento)":sl?"Sí (lluvia)":"No";
-  return {sv, sl, label, hayUmbral:(evalViento||evalLluvia)};
-};
 // Tabla de datos meteo (React) — reutilizada en Sec2 y en el preview del informe
 const MeteoTabla = ({m, enc}) => {
   if(!m) return null;
   const sup = meteoSupera(m, enc);
   const alerta = sup.sv||sup.sl;
-  const dash = v => (v||v===0)?v:"—";
-  const cols = [["Estación",m.estacio||"—"],["Dist.",`${m.distanciaKm} km`],
-    ["Temperatura",`${dash(m.tempMax)} ºC`],["Humedad rel.",`${dash(m.humitatMax)} %`],
-    ["Racha máx. diaria",`${m.rachaMax} km/h`],
-    ["Int. máx. precip.",`${m.precipMaxHoraria} l/m²·h`],
-    ["¿Supera umbral?",sup.label]];
+  const cols = columnasMeteo(m, enc);
   return (
     <table style={{width:"100%",borderCollapse:"collapse",fontSize:14,marginTop:8}}>
       <thead><tr style={{background:C.accentLight}}>
@@ -286,14 +259,13 @@ const MeteoTabla = ({m, enc}) => {
 // Bloque meteo en HTML (para Word y PDF). cls = clase de tabla ("" Word · "data" PDF)
 const meteoHTML = (m, enc, cls="") => {
   if(!m) return "";
-  const sup = meteoSupera(m, enc);
-  const td = (v,al="left") => `<td style="text-align:${al}">${v}</td>`;
+  const cols = columnasMeteo(m, enc);
   return `<h3>2.2. Verificación meteorológica (estación automática):</h3>
 ${textoParaInforme(m.texto)?`<p>${textoParaInforme(m.texto)}</p>`:''}
-<table${cls?` class="${cls}"`:''}><thead><tr><th>Estación</th><th>Dist.</th><th>Temperatura</th><th>Humedad rel.</th><th>Racha máx. diaria</th><th>Int. máx. precip.</th><th>¿Supera umbral?</th></tr></thead><tbody>
-<tr>${td(escaparHTML(m.estacio||'—'))}${td(m.distanciaKm+' km','right')}${td(((m.tempMax??'—'))+' ºC','right')}${td(((m.humitatMax??'—'))+' %','right')}${td(m.rachaMax+' km/h','right')}${td(m.precipMaxHoraria+' l/m²·h','right')}${td(sup.label,'center')}</tr>
+<table${cls?` class="${cls}"`:''}><thead><tr>${cols.map(([h])=>`<th>${h}</th>`).join('')}</tr></thead><tbody>
+<tr>${cols.map(([,v],i)=>`<td style="text-align:${i===0?'left':i===cols.length-1?'center':'right'}">${escaparHTML(v)}</td>`).join('')}</tr>
 </tbody></table>
-<p style="font-style:italic;font-size:8pt;color:#666">Fuente: Servei Meteorològic de Catalunya — Xarxa d'Estacions Meteorològiques Automàtiques. Datos abiertos de la Generalitat de Catalunya${m.consultadoEl?`. Consulta: ${fechaInforme(m.consultadoEl)}`:''}.</p>`;
+<p style="font-style:italic;font-size:8pt;color:#666">Fuente: ${fuenteMeteo(m)}${m.consultadoEl?`. Consulta: ${fechaInforme(m.consultadoEl)}`:''}.</p>`;
 };
 
 const getRiesgoIA = async (enc, onTokens) => {
@@ -2442,27 +2414,19 @@ const Sec2 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
   const s = f => v => onChange({...data,[f]:v});
   const esAtmosferico = esSiniestroAtmosferico(enc);
 
-  // Consulta automática a la estación XEMA más cercana (datos abiertos Meteocat)
+  // Consulta automática a la estación oficial más cercana (XEMA en Cataluña, AEMET en el resto)
   const consultarMeteo = async () => {
     setMeteoErr("");
     if(!enc.fechaSiniestro){ setMeteoErr("Falta la fecha del siniestro en los Datos del Encargo. Complétala para poder consultar."); return; }
     setMeteoLoad(true);
-    const d = await fetchMeteoXEMA(enc).catch(()=>({ok:false,error:"Error de conexión con el servicio meteorológico."}));
+    const d = await fetchMeteo(enc).catch(()=>({ok:false,error:"Error de conexión con el servicio meteorológico."}));
     if(!d || !d.ok){ setMeteoErr(d?.error||"No se pudieron obtener datos meteorológicos."); setMeteoLoad(false); return; }
     // Redacción pericial del párrafo a partir de los datos medidos
-    const sup = meteoSupera(d, enc);
     const texto = await callClaude(
       "Perito de seguros. Redacta en tercera persona, estilo pericial, conciso, un único párrafo. Sin título de apartado.",
       `Redacta un párrafo pericial sobre las condiciones meteorológicas registradas el día del siniestro, citando la estación automática oficial y comparando con los umbrales de la póliza cuando existan.
-ESTACIÓN: ${d.estacio} (${d.municipiEstacio||""}), a ${d.distanciaKm} km del riesgo
-FECHA: ${d.fecha}
-RACHA MÁXIMA DE VIENTO: ${d.rachaMax} km/h${d.rachaHora?` (registrada a las ${d.rachaHora} h)`:''}
-VIENTO MEDIO MÁXIMO: ${d.vientoMedioMax} km/h
-PRECIPITACIÓN MÁXIMA EN UNA HORA: ${d.precipMaxHoraria} l/m²
-PRECIPITACIÓN TOTAL DEL DÍA: ${d.precipTotal} l/m²
-UMBRAL VIENTO PÓLIZA: ${enc.umbralViento||"no especificado"} km/h · UMBRAL LLUVIA PÓLIZA: ${enc.umbralLluvia||"no especificado"} l/m²/h
-CONCLUSIÓN UMBRALES: ${sup.hayUmbral?sup.label:"la póliza no fija umbrales"}
-Fuente: Servei Meteorològic de Catalunya, datos abiertos. Menciona la fuente al final sin usar siglas ni acrónimos técnicos.
+${datosParaRedactar(d, enc)}
+Menciona la fuente al final sin usar siglas ni acrónimos técnicos.
 
 ${reglasRedaccionIA(enc)}`,
       onTokens, 1500, "sec2_meteo"
@@ -2473,7 +2437,7 @@ ${reglasRedaccionIA(enc)}`,
     if(errTexto) setMeteoErr("Datos meteorológicos obtenidos, pero no se ha podido redactar el párrafo: "+errTexto);
     setMeteoLoad(false);
     if(d.imagen && onAutoAnexo){
-      onAutoAnexo("meteosim", d.imagen, `xema-${d.codiEstacio||'estacio'}-${(enc.fechaSiniestro||'').replace(/\//g,'-')}.png`, "Documento")
+      onAutoAnexo("meteosim", d.imagen, `${(d.red||'xema').toLowerCase()}-${d.codiEstacio||'estacio'}-${(enc.fechaSiniestro||'').replace(/\//g,'-')}.png`, "Documento")
         .catch(e=>setMeteoErr(prev=>[prev,"No se pudo adjuntar la captura del mapa a Anexos: "+e.message].filter(Boolean).join(' · ')));
     }
   };
@@ -2524,7 +2488,7 @@ ${reglasRedaccionIA(enc)}`,
 
       {/* CONSULTA METEOROLÓGICA — solo si el siniestro es atmosférico */}
       {esAtmosferico&&(
-        <Block title="Verificación Meteorológica (Meteocat)" done={s2b[1]}
+        <Block title="Verificación Meteorológica" done={s2b[1]}
           summary={data.meteo?`Estación ${data.meteo.estacio} · ${data.meteo.distanciaKm} km`:"Sin consultar todavía"}>
           <div style={{background:C.blueBg,border:"1px solid #BFDBFE",borderRadius:7,padding:"9px 12px",fontSize:14,color:C.blue,marginBottom:12}}>
             Consulta automática a la estación automática oficial más cercana al lugar del siniestro. Compara el viento y la lluvia registrados el día del siniestro con los umbrales de la póliza.
@@ -2544,6 +2508,7 @@ ${reglasRedaccionIA(enc)}`,
       {data.meteo&&(
         <Card s={{marginBottom:14}}>
           <MeteoTabla m={data.meteo} enc={enc}/>
+          {avisoMeteo(data.meteo,enc)&&<div style={{marginTop:10,background:C.orangeBg,border:"1px solid #FDE68A",borderRadius:7,padding:"8px 12px",fontSize:14,color:C.orange}}>{avisoMeteo(data.meteo,enc)}</div>}
           <div style={{marginTop:12}}>
             <SectionLabel>Texto pericial meteorológico<AutoBadge>Automático</AutoBadge></SectionLabel>
             <AutoTextarea value={data.meteo.texto} onChange={v=>onChange({...data,meteo:{...data.meteo,texto:v}})}

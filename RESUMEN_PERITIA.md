@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 5194 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 5159 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -41,7 +41,7 @@ App (Root) — auth state (user, token)
 
 **Proxy seguro:** `pages/api/claude.js` — inyecta `ANTHROPIC_API_KEY`, añade `anthropic-beta: pdfs-2024-09-25` automáticamente si la petición contiene un PDF, garantiza `max_tokens` y modelo `claude-sonnet-4-6`.
 
-**Proxy meteo:** `pages/api/meteocat.js` — consulta datos abiertos XEMA (Socrata: estaciones `yqwd-vj5e`, medidos `nzvn-apee`) + geocodificación Nominatim. Recibe dirección + fecha, devuelve estación más cercana y resumen del día (racha máx, viento medio, lluvia máx/h y total) + una captura del mapa (estación + lugar del siniestro, vía `staticmap.openstreetmap.de`, sin clave de pago) que se adjunta automáticamente en Anexos → Info Meteosim. Solo Catalunya.
+**Proxy meteo:** `pages/api/meteocat.js` — datos del día del siniestro de la estación oficial más cercana: XEMA en Cataluña (Socrata: estaciones `yqwd-vj5e`, medidos `nzvn-apee`) y AEMET OpenData en el resto (`lib/servidor/aemet.js`, clave `AEMET_API_KEY`). Qué cuenta como medido, qué estación se elige y la comparación con los umbrales están en `lib/dominio/meteo.js`: lo no medido es «sin datos», nunca 0. AEMET no da la lluvia por horas de días pasados. El mapa de la estación (`staticmap.openstreetmap.de`) se adjunta en Anexos si el servicio responde.
 
 **Catastro:** la consulta sale del navegador del perito, porque el Catastro rechaza a nuestro servidor (`consultarInmueble`, en `lib/dominio/catastro.js`): `Consulta_RCCOOR`, `Consulta_CPMRC`, `Consulta_DNPRC` y el mapa WMS 1.1.1. `pages/api/catastro.js` solo localiza la dirección (Nominatim/Photon) e indica si es la finca pedida: calle, número y municipio se comprueban en `lib/dominio/direcciones.js`.
 
