@@ -714,7 +714,7 @@ Datos hardcodeados:
 
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
-- [ ] **Catastro:** probar en la app desplegada con una dirección pública, con y sin referencia.
+- [ ] **Catastro:** datos y mapa comprobados por Pol con el servicio real desde una página de prueba; falta probar el botón de la app con una dirección pública, con y sin referencia.
 - [ ] **Prueba manual de la sesión 35** en la versión de pruebas: recorrido completo con un encargo ficticio e IA real, los tres tamaños de letra, y descargar PDF y Word desde un teléfono.
 - [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
 - [ ] **Revisar expedientes de prueba creados antes de la sesión 34:** si un capital se guardó ya como 25 en vez de 25.000, no se corrige solo; hay que reescribirlo en Datos del Encargo.
