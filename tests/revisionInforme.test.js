@@ -229,7 +229,7 @@ describe("revisión completa", () => {
   });
   it("partida con cobertura a 0 €: aviso", () => {
     const c = base(); c.s3.partidas.push({ id: 2, p: 0, uds: 1, cobertura: true });
-    expect(revisarInforme(c).find(x => x.codigo === "partida_sin_importe")?.mensaje).toMatch(/^1 partida/);
+    expect(revisarInforme(c).find(x => x.codigo === "partida_sin_importe")?.mensaje).toMatch(/^1 oficio/);
   });
   it("el mensaje de duplicado dice el criterio real", () => {
     const r = revisarInforme(base(), { documentos: [

@@ -4,7 +4,7 @@ import {
   FileText, MapPin, AlertTriangle, List, FileCheck, DollarSign,
   Camera, Upload, Mic, MicOff, Loader2, Check, ChevronRight, ChevronLeft, ChevronDown,
   Plus, X, Search, Home, Sparkles, Shield, Building2, Image,
-  FileImage, Receipt, Save, Eye, RefreshCw, Edit3, Trash2, GripVertical,
+  FileImage, Receipt, Eye, RefreshCw, Edit3, Trash2, GripVertical,
   ExternalLink, Mail, Info, FlaskConical, Clock, User, HelpCircle, MessageSquare,
 } from "lucide-react";
 import AdminPanel from "./Admin";
@@ -17,7 +17,7 @@ import {
   PCT_INDIRECTO, TABLAS_ARQ, findProvincia,
   getModuloArq, getFactorArq, calcVPreexCont,
   fmt, parseCap,
-  calcPartida, resolvePartidas, getPartidas, sumRepos, sumIVA, sumReal,
+  calcPartida, conValorNuevo, resolvePartidas, getPartidas, sumRepos, sumIVA, sumReal,
   calcReglas, calcRegla, reglaPartida, sumAjustado, calcIndemnizacion, fraseIndemn,
 } from "../lib/dominio/calculo.js";
 import { avisosDelRiesgo, UMBRAL_INFRASEGURO_SOSPECHOSO } from "../lib/dominio/alertas.js";
@@ -34,8 +34,12 @@ import { CAJA_FIRMA, CAJA_LOGO, LADOS_IMAGEN, imagenValida, imagenInforme, image
 import { MAX_NOMBRE, MAX_DIRECCION, gabineteDesdeFila, textosGabinete, paraCSS, cambiosGabinete } from "../lib/dominio/gabinete.js";
 import { peritoDesdePerfil, cambiosPerfil, firmarEncargo, sinDatosDePerito } from "../lib/dominio/perito.js";
 import { normCompania, combinarEncargo } from "../lib/dominio/datosEncargo.js";
+import { unirLineas } from "../lib/dominio/pegado.js";
+import { moverFoto } from "../lib/dominio/orden.js";
 import { huellaDocumento, registroExtraccionEncargo, registroExtraccionPartidas } from "../lib/dominio/trazabilidadIA.js";
 import { iniciarMedicion, sumarActivo, registrarExportacion, conMedicion, crearCronometro, resumenMedicion, formatoDuracion } from "../lib/dominio/medicion.js";
+import { ARQ_N2, ARQ_N3, TIPOS_CONSTRUCCION } from "../lib/dominio/tiposConstruccion.js";
+import { instruccionesDatosPoliza, peticionGarantia, leerGarantia, conGarantia, garantiaPrevista, CAMPOS_RIESGO_POLIZA } from "../lib/dominio/lecturaPoliza.js";
 import { origenDato, instruccionOrigenes, sinBloqueOrigenes, CAMPOS_ORIGEN_ENCARGO, CAMPOS_ORIGEN_POLIZA } from "../lib/dominio/origenDatos.js";
 import { crearColaFotos, medidasFoto, nombreFoto, PIES_FOTO } from "../lib/dominio/fotosVisita.js";
 import {
@@ -46,7 +50,7 @@ import { PASOS, ESTADOS_PASO, estadoPaso, filasRevision } from "../lib/dominio/p
 import { rutaDe, leerRuta, creaPaso, tituloDe } from "../lib/dominio/rutas.js";
 import { huellaTabla, aplicarTablaIA, mensajeTrasTablaIA } from "../lib/dominio/tablaIA.js";
 import {
-  peticionMeteo, peticionBaremo, peticionFactura, partidasDeBaremo, partidasDeFactura, sanearPartida, rellenoRiesgo, rellenoReglas,
+  peticionMeteo, peticionBaremo, peticionFactura, partidasDeBaremo, partidasDeFactura, sanearPartida, rellenoRiesgo, rellenoValorNuevo, rellenoReglas,
   rellenoGarantia, rellenoCobertura, rellenosVivos, datosDeCatastro, avisoDeCatastro, generarInforme, generacionIncompleta, pasosNecesarios,
   peticionCausas, peticionDanos, leerRedaccion, moverAValoracion, leerDocumentos, escribirTabla,
 } from "../lib/dominio/generarInforme.js";
@@ -59,7 +63,7 @@ import {
 import { seccionesHechas, estadoExpediente, siguientePaso, coincideBusqueda, masRecientePrimero, expedienteParaContinuar, tiempoMedioTerminados, saludo } from "../lib/dominio/panelInicio.js";
 import { estadosSeccion1, etiquetasSeccion1 } from "../lib/dominio/bloquesSeccion1.js";
 import {
-  esErrorIA, mensajeErrorIA, respuestaTextoIA, textoParaInforme, textoLiteralParaInforme, limpiarMarkdown, escaparHTML, textoInstantPorDefecto, fraseEmision,
+  esErrorIA, mensajeErrorIA, fallosServidor, SIN_CONEXION, respuestaTextoIA, textoParaInforme, textoLiteralParaInforme, limpiarMarkdown, escaparHTML, textoInstantPorDefecto, fraseEmision,
   fechaInforme, importeInforme, reglasRedaccionIA, SEC4_INTROS, sec4IntroAuto, sec4IndemnAuto, textoIntroVigente, textoIndemnVigente,
 } from "../lib/dominio/textosInforme.js";
 import { clasificarDocumentos, ESTADO_DOC, notaDocumento, hayDocumentosAportados, pdfsParaEntregar } from "../lib/dominio/anexosInforme.js";
@@ -79,30 +83,6 @@ const C = {
 };
 
 // ─── DATA ─────────────────────────────────────────────────────────────────────
-// Jerarquía de tipos arquitectura para la UI
-const ARQ_N2 = {
-  "Residencial":["Viviendas unifamiliares","Viviendas plurifamiliares"],
-  "No residencial":["Uso oficinas","Uso comercial","Uso industrial y agropecuario","Uso garaje y aparcamiento","Sin uso","Uso hostelería","Uso deportivo","Uso espectáculos","Uso docente","Uso sanitario","Uso religioso","Uso funerario","Uso transportes","Uso penitenciario","Urbanización - Obra civil"],
-};
-const ARQ_N3 = {
-  "Viviendas unifamiliares":[{k:"unif_aislada",l:"Unifamiliar aislada"},{k:"unif_hilera_menos10",l:"Unifamiliar en hilera (< 10 viviendas)"},{k:"unif_hilera_10_25",l:"Unifamiliar en hilera (10 a 25 viviendas)"},{k:"unif_hilera_mas25",l:"Unifamiliar en hilera (> 25 viviendas)"},{k:"unif_garaje",l:"Garaje en vivienda unifamiliar"},{k:"unif_almacen",l:"Almacenes y trasteros en vivienda unifamiliar"},{k:"unif_instalaciones",l:"Instalaciones y otros en vivienda unifamiliar"}],
-  "Viviendas plurifamiliares":[{k:"pluri_bloque_menos16",l:"Bloque aislado (< 16 viviendas)"},{k:"pluri_bloque_16_40",l:"Bloque aislado (16 a 40 viviendas)"},{k:"pluri_bloque_mas40",l:"Bloque aislado (> 40 viviendas)"},{k:"pluri_manzana_menos16",l:"Manzana cerrada (< 16 viviendas)"},{k:"pluri_manzana_16_40",l:"Manzana cerrada (16 a 40 viviendas)"},{k:"pluri_manzana_mas40",l:"Manzana cerrada (> 40 viviendas)"},{k:"pluri_garaje",l:"Garaje en vivienda plurifamiliar"},{k:"pluri_almacen",l:"Almacenes y trasteros en vivienda plurifamiliar"},{k:"pluri_instalaciones",l:"Instalaciones y otros en vivienda plurifamiliar"},{k:"pluri_oficinas",l:"Oficinas en vivienda plurifamiliar"},{k:"pluri_locales",l:"Locales en edificio plurifamiliar (diáfanos)"}],
-  "Uso oficinas":[{k:"ofic_oficinas",l:"Oficinas"},{k:"ofic_diafanas",l:"Oficinas diáfanas (sin distribución)"}],
-  "Uso comercial":[{k:"com_locales_resid",l:"Locales comerciales en edificios residenciales"},{k:"com_comercio",l:"Comercio"}],
-  "Uso industrial y agropecuario":[{k:"ind_naves",l:"Naves industriales"},{k:"ind_edificios",l:"Edificios industriales diáfanos en altura"},{k:"ind_cobertizos",l:"Cobertizos o naves sin cerramientos"},{k:"ind_almacenes_agric",l:"Almacenes agrícolas / Establos"}],
-  "Uso garaje y aparcamiento":[{k:"gar_planta_baja",l:"Garajes en planta baja o en altura"},{k:"gar_semisotano",l:"Garajes en semisótano o 1er sótano"},{k:"gar_2_3_sotano",l:"Garajes en 2º o 3er sótano"},{k:"gar_exterior",l:"Aparcamientos exteriores"}],
-  "Sin uso":[{k:"sin_uso_local",l:"Local sin uso"}],
-  "Uso hostelería":[{k:"host_hostales",l:"Hostales / Pensiones"},{k:"host_hoteles",l:"Hoteles / Aparthoteles / Moteles"},{k:"host_residencias",l:"Residencias para la tercera edad"},{k:"host_restaurantes",l:"Restaurantes"},{k:"host_cafeterias",l:"Cafeterías"},{k:"host_camping",l:"Edificaciones de servicio / Camping"}],
-  "Uso deportivo":[{k:"dep_polideportivo",l:"Polideportivo cubierto"},{k:"dep_piscina_cubierta",l:"Piscina cubierta"},{k:"dep_pistas",l:"Pistas descubiertas / Instalación exterior"},{k:"dep_piscinas_exterior",l:"Piscinas al aire libre"},{k:"dep_vestuarios",l:"Vestuarios / Servicios de apoyo deportivo"},{k:"dep_graderio_desc",l:"Graderío descubierto"},{k:"dep_graderio_cub",l:"Graderío cubierto"}],
-  "Uso espectáculos":[{k:"esp_discotecas",l:"Discotecas / Casinos culturales / Cines"},{k:"esp_salas_fiestas",l:"Salas de fiestas / Teatros / Auditorios"},{k:"esp_centros_culturales",l:"Centros culturales"},{k:"esp_stands",l:"Stands de feria"}],
-  "Uso docente":[{k:"doc_universidades",l:"Universidades / Centros de investigación / Museos / Bibliotecas"},{k:"doc_colegios",l:"Academias / Guarderías / Colegios / Institutos"}],
-  "Uso sanitario":[{k:"san_hospitales",l:"Hospitales / Clínicas / Grandes centros sanitarios"},{k:"san_ambulatorios",l:"Ambulatorios / Centros médicos / Consultorios"},{k:"san_dispensarios",l:"Dispensarios / Botiquines"}],
-  "Uso religioso":[{k:"rel_iglesias",l:"Centros de culto / Iglesias / Mezquitas"},{k:"rel_capillas",l:"Capillas / Ermitas"},{k:"rel_seminarios",l:"Seminarios / Conventos / Centros parroquiales"}],
-  "Uso funerario":[{k:"fun_nichos_sobre",l:"Nichos sobre rasante"},{k:"fun_nichos_bajo",l:"Nichos bajo rasante"},{k:"fun_panteon",l:"Panteón familiar"},{k:"fun_tanatorio",l:"Tanatorio / Crematorio"}],
-  "Uso transportes":[{k:"tra_estacion",l:"Estación de trenes / Buses / Metro / Intercambiador"}],
-  "Uso penitenciario":[{k:"pen_carcel",l:"Cárcel / Prisión / Centro de menores"}],
-  "Urbanización - Obra civil":[{k:"urb_urbanizacion",l:"Urbanización / Plaza / Parque / Cementerio"}],
-};
 const COMPANIAS = ["AXA Seguros","Mapfre","Allianz","Generali","Zurich","Helvetia","Mutua Madrileña","Caser","Reale","Santalucía","Pelayo","BBVA Seguros","Catalana Occidente","Línea Directa"];
 const TIPOS_USO = ["Hotel / Apart-hotel","Hostal / Pensión","Local comercial","Oficinas","Vivienda unifamiliar","Piso / Apartamento","Comunidad de propietarios","Industria / Nave","Restaurante / Bar","Otro"];
 const TIPOS_GARANTIA = ["Continente","Contenido","Terceros implicados"];
@@ -145,9 +125,10 @@ const callClaude = async (system, userContent, onTokens, maxTok=1500, seccion="o
     body: JSON.stringify({ model:MODELO_IA, max_tokens:maxTok,
       system, messages:[{role:"user",content:userContent}], _seccion:seccion })
   });
-  const d = await res.json();
-  if(!res.ok || d.error){
-    const msg = d?.error?.message || d?.message || JSON.stringify(d).slice(0,200);
+  // Si el servidor corta (tarda demasiado o el archivo pesa mucho), la respuesta no es JSON.
+  const d = await res.json().catch(()=>null);
+  if(!res.ok || !d || d.error){
+    const msg = d?.error?.message || d?.message || fallosServidor(res.status) || (d?JSON.stringify(d).slice(0,200):"el servidor no ha respondido");
     console.error("Claude API error:", res.status, msg);
     return JSON.stringify({_apiError: true, _status: res.status, _msg: msg});
   }
@@ -231,6 +212,7 @@ const parseConOrigenes = txt => {
 // o null si es válida. Cubre errores de API y respuestas no interpretables.
 const iaError = parsed => {
   if(!parsed || typeof parsed!=="object") return "La IA no devolvió una respuesta válida.";
+  if(parsed._apiError&&(!parsed._status||fallosServidor(parsed._status))) return fallosServidor(parsed._status)||parsed._msg;
   if(parsed._apiError) return `Error de la API de IA (${parsed._status||"?"}): ${parsed._msg||"sin detalle"}.`;
   if(parsed._parseError) return "La IA devolvió una respuesta que no se pudo interpretar. Vuelve a intentarlo.";
   return null;
@@ -492,13 +474,19 @@ const useAutoGrow = (ref,value) => {
 };
 
 // Textarea que se adapta al volumen de texto. minRows fija el alto mínimo.
+// Pegar desde un PDF: las frases llegan partidas en renglones y aquí se unen. Se
+// inserta como si se hubiera escrito, para que Ctrl+Z siga funcionando.
+const pegarSinCortes = e => {
+  const pegado = e.clipboardData?.getData("text/plain")||"", unido = unirLineas(pegado);
+  if(unido!==pegado&&document.execCommand?.("insertText",false,unido)) e.preventDefault();
+};
 const AutoTextarea = ({value,onChange,minRows=3,disabled,style,inputRef,...rest}) => {
   const ownRef = useRef(null);
   const ref = inputRef||ownRef;
   useAutoGrow(ref,value);
   return (
     <textarea ref={ref} value={value||""} disabled={disabled}
-      onChange={e=>onChange(e.target.value)}
+      onChange={e=>onChange(e.target.value)} onPaste={pegarSinCortes}
       style={{...inpStyle(disabled),lineHeight:1.65,resize:"none",overflowY:"hidden",
         minHeight:`calc(${minRows} * 1.65em + 20px)`,...style}}
       {...rest}/>
@@ -802,16 +790,12 @@ const VoiceBox = ({value,onChange,onImprove,improving,onApply,applied,placeholde
 
 // ─── NAV BOTTOM ──────────────────────────────────────────────────────────────
 // En móvil se acortan los textos para que quepa todo en una fila.
-const NavBottom = ({onPrev,onNext,onSave,saving,saved,prevLabel,nextLabel}) => {
+const NavBottom = ({onPrev,onNext,prevLabel,nextLabel}) => {
   const siguiente = nextLabel||"Siguiente", corto = siguiente.startsWith("Siguiente:");
   return (
     <div className="nav-bottom">
       {onPrev?<button className="btn-g n" title={prevLabel} onClick={onPrev}><ChevronLeft size={20}/>Anterior</button>:<span/>}
       <div className="nav-bottom-main">
-        {onSave&&<button className="btn-g n" onClick={onSave} disabled={saving} aria-label={saving?"Guardando…":saved?"Guardado":"Guardar ahora"}>
-          {saving?<Spin/>:saved?<Check size={18} style={{color:C.green}}/>:<Save size={18}/>}
-          <span className="largo">{saving?"Guardando…":saved?"Guardado":"Guardar ahora"}</span>
-        </button>}
         {onNext&&<button className="btn-g p" onClick={onNext}>
           <span>{corto?<>Siguiente<span className="largo">{siguiente.slice(9)}</span></>:siguiente}</span><ChevronRight size={20}/>
         </button>}
@@ -1495,6 +1479,7 @@ const DropZone = ({titulo,sublabel,icon:Icon,file,onFile,isLoading}) => {
 // El proxy /api/claude acepta cuerpos de hasta 20 MB; convertir a base64
 // infla el tamaño ~33%, así que 14 MB de PDF deja margen suficiente para no
 // superar ese límite tras una espera larga sin ningún aviso (DT-22).
+// El servidor de Vercel corta antes, sobre los 3 MB: `fallosServidor` lo explica.
 const PDF_IA_MAX_SIZE = 14*1024*1024; // 14 MB
 
 // Fecha de visita: la pone el perito, no sale del PDF.
@@ -1542,24 +1527,21 @@ const leerEncargoPDF = async (archivo, onTokens) => {
     "Eres un extractor experto de documentos periciales y de seguros espanoles. Responde SOLO con JSON valido sin markdown.",
     [{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64}},
      {type:"text",text:encPrompt}],
-    onTokens, 4000, "encargo").catch(()=>"{}");
+    onTokens, 4000, "encargo").catch(()=>SIN_CONEXION);
   return raw;
 };
-const leerPolizaPDF = async (archivo, garantia, onTokens) => {
-  const pb64 = await aBase64(archivo);
-  const cobEnc = (garantia||"").toUpperCase();
-  const polPrompt = "Eres un perito de seguros experto en polizas AXA y similares. Analiza esta poliza y extrae los capitales correctos para el siniestro.\n\nCOBERTURA AFECTADA: " + cobEnc + "\n\nINSTRUCCIONES CRITICAS:\n- La poliza puede tener MULTIPLES valores para el continente (Edificio, Edificio primer riesgo, Obras de reforma...)\n- Para DAGUA, RGEXT, INCEN: usa EDIFICIO PRIMER RIESGO si existe con valor>0. Si no, usa OBRAS DE REFORMA.\n- Para RCEXP, RCLOC: usa el capital de RC, no el de continente.\n- NUNCA sumes los valores, elige UNO solo el mas relevante.\n- Para contenido: usa el capital principal de Mobiliario y maquinaria, NO sublimites.\n- Para 'descripciones': copia el texto EXACTO y literal tal como aparece en la poliza, palabra por palabra, sin resumir ni parafrasear, separando SIEMPRE continente y contenido. Si esa garantia NO tiene cobertura para el continente o para el contenido, copia el texto EXACTO de la clausula de exclusion o \"no cubre\"/\"queda excluido\" tal cual figura en la poliza (no lo inventes ni lo resumas).\n\nDevuelve SOLO este JSON sin markdown:\n{\n  \"capitalContinente\": \"numero en euros sin simbolo. Capital del continente mas relevante para " + cobEnc + ". Si no existe 0\",\n  \"tipoContinente\": \"tipo elegido: Edificio primer riesgo / Obras de reforma / Edificio\",\n  \"capitalContenido\": \"numero en euros. Capital principal mobiliario o contenido. Si no existe 0\",\n  \"franquicia\": \"numero en euros. Franquicia general. Si no hay 0\",\n  \"franquicias\": {\n    \"INCEN\": \"franquicia de la cobertura incendio en euros, solo numero. Si no tiene 0\",\n    \"DAGUA\": \"franquicia danos por agua en euros\",\n    \"RGEXT\": \"franquicia riesgos extensivos en euros\",\n    \"ROBO\": \"franquicia robo en euros\",\n    \"DELEC\": \"franquicia danos electricos en euros\",\n    \"RCEXP\": \"franquicia responsabilidad civil explotacion en euros\",\n    \"RCLOC\": \"franquicia responsabilidad civil locatario en euros\"\n  },\n  \"valorNuevoContinente\": true si el continente se asegura a valor de reposicion a nuevo false si no,\n  \"valorNuevoContenido\": true si el contenido se asegura a valor de reposicion a nuevo false si no,\n  \"depreciacionPoliza\": \"porcentaje de depreciacion que la poliza aplica a los bienes en la valoracion, solo numero. Si no aparece 0\",\n  \"garantiasActivas\": \"coberturas contratadas separadas por coma\",\n  \"condicionesEspeciales\": \"resumen breve de condiciones relevantes para la peritacion\",\n  \"primerRiesgo\": true si el capital continente elegido es a primer riesgo false si es valor total,\n  \"fechaEfecto\": \"fecha de efecto de la poliza en formato dd/mm/aaaa. Busca en primera pagina o datos del contrato. Ejemplo: 30/06/2021\",\n  \"productoContratado\": \"nombre comercial del producto o modalidad contratada, ej: Multirriesgo Empresa, Hogar Plus, Comercios\",\n  \"todosCapitalesContinente\": \"lista de TODOS los valores de continente: Edificio:0 / Edificio PR:6000 / Obras reforma:1388139\",\n  \"umbralLluvia\": \"litros/m2/hora minimos lluvia segun poliza ej 40\",\n  \"umbralViento\": \"kmh minimos viento segun poliza ej 80\",\n  \"tipoVivienda\": \"tipo de vivienda del apartado descripcion de la vivienda asegurada, ej: Piso, Chalet, Unifamiliar aislada. Vacio si no aparece\",\n  \"usoVivienda\": \"uso de la vivienda del apartado descripcion, ej: Habitual, Segunda residencia, Arrendamiento. Vacio si no aparece\",\n  \"ubicacionVivienda\": \"direccion o ubicacion exacta del riesgo del apartado descripcion de la vivienda asegurada. Vacio si no aparece\",\n  \"calidadPóliza\": \"calidad de los acabados si aparece en la poliza: Básica, Media o Alta. Vacio si no aparece\",\n  \"descripciones\": {\n    \"INCEN\": {\"continente\":\"texto EXACTO y literal de la poliza sobre cobertura de incendio en el CONTINENTE/edificio, o el texto EXACTO de exclusion/no cubre si no la tiene\",\"contenido\":\"texto EXACTO y literal de la poliza sobre cobertura de incendio en el CONTENIDO/mobiliario, o el texto EXACTO de exclusion/no cubre si no la tiene\"},\n    \"DAGUA\": {\"continente\":\"idem para danos por agua, continente\",\"contenido\":\"idem para danos por agua, contenido\"},\n    \"RCEXP\": {\"continente\":\"idem para RC explotacion, continente\",\"contenido\":\"idem para RC explotacion, contenido\"},\n    \"RGEXT\": {\"continente\":\"idem para riesgos extensivos, continente\",\"contenido\":\"idem para riesgos extensivos, contenido\"},\n    \"ROBO\": {\"continente\":\"idem para robo, continente\",\"contenido\":\"idem para robo, contenido\"},\n    \"DELEC\": {\"continente\":\"idem para danos electricos, continente\",\"contenido\":\"idem para danos electricos, contenido\"},\n    \"RCLOC\": {\"continente\":\"idem para RC locatario, continente\",\"contenido\":\"idem para RC locatario, contenido\"}\n  }\n}" + instruccionOrigenes(CAMPOS_ORIGEN_POLIZA);
-  // 8500 tokens: el JSON de la poliza incluye el texto literal de cada
-  // cobertura ("descripciones"), que es largo. Con un limite mas ajustado la
-  // respuesta se cortaba a medias, el JSON quedaba invalido y se descartaban
-  // TODOS los datos de la poliza en silencio.
-  const praw = await callClaude(
-    "Eres un extractor experto de polizas de seguro empresariales espanolas, especialmente AXA Multirriesgo Empresa. Responde SOLO con JSON valido sin markdown.",
-    [{type:"document",source:{type:"base64",media_type:"application/pdf",data:pb64}},
-     {type:"text",text:polPrompt}],
-    onTokens, 8500, "poliza"
-  ).catch(()=>"{}");
-  return praw;
+// La póliza se lee en dos peticiones a la vez: los datos y el texto literal de la
+// garantía. En una sola tardaba más de lo que admite el servidor y no quedaba nada.
+const leerPolizaPDF = async (archivo, enc, onTokens) => {
+  const doc = {type:"document",source:{type:"base64",media_type:"application/pdf",data:await aBase64(archivo)}};
+  const garantia = garantiaPrevista(enc), g = peticionGarantia({...enc,garantia});
+  const [datos,texto] = await Promise.all([
+    callClaude("Eres un extractor experto de polizas de seguro espanolas de hogar, comunidades, comercio y empresa. Responde SOLO con JSON valido sin markdown.",
+      [doc,{type:"text",text:instruccionesDatosPoliza({...enc,garantia}) + instruccionOrigenes(CAMPOS_ORIGEN_POLIZA)}],
+      onTokens, 4000, "poliza").catch(()=>SIN_CONEXION),
+    callClaude(g.system, [doc,{type:"text",text:g.texto}], onTokens, g.maxTok, g.seccion).catch(()=>SIN_CONEXION),
+  ]);
+  return {datos, garantia:leerGarantia(texto,garantia)};
 };
 
 // ─── UPLOAD ENCARGO ───────────────────────────────────────────────────────────
@@ -1605,7 +1587,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     // Check for API error response
     if(rawParsed?._apiError) {
       setStep(inicio); setMsg("");
-      setAlertMsg({tipo:"error", texto:"Error de la API ("+rawParsed._status+"): "+rawParsed._msg+". Revisa la configuración de la API key en Vercel."});
+      setAlertMsg({tipo:"error", texto:"No se ha podido leer el encargo. "+iaError(rawParsed)});
       return;
     }
     // I-2: el perito no es un dato del encargo (en AXA ese campo trae el gabinete).
@@ -1624,15 +1606,16 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
       setAlertMsg({tipo:"warning", texto:`La póliza (${(polFile.size/1024/1024).toFixed(1)} MB) supera el límite de 14 MB y no se ha podido leer. El encargo sí se ha leído: podrás continuar e introducir a mano los capitales y la descripción de la cobertura.`});
     } else if(polFile){
       setMsg("poliza");
-      const praw = await leerPolizaPDF(polFile, enc.garantia, onTokens);
+      const {datos:praw, garantia} = await leerPolizaPDF(polFile, enc, onTokens);
       pol = parseConOrigenes(praw);
       // Si la poliza no se pudo leer, avisamos: antes fallaba sin decir nada y el
       // perito solo notaba que faltaban capitales y la descripcion de cobertura.
       const polErr = iaError(pol);
       if(polErr){
         pol = {};
-        setAlertMsg({tipo:"warning", texto:"No se pudieron extraer los datos de la póliza. "+polErr+" El encargo sí se ha leído: podrás continuar e introducir a mano los capitales y la descripción de la cobertura."});
-      }
+        setAlertMsg({tipo:"warning", texto:"No se han podido leer los datos de la póliza. "+polErr+" Añade la póliza otra vez en «Documentos»."});
+      } else if(garantia.aviso) setAlertMsg({tipo:"warning", texto:garantia.aviso});
+      pol = conGarantia(pol,garantia);
     }
 
     setMsg("datos");
@@ -1646,7 +1629,7 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
     setData({...propuesta, trazaIA: registroExtraccionEncargo({
       fecha: new Date().toISOString(), modelo: MODELO_IA,
       documentos: {encargo: huellaEnc, poliza: huellaPol},
-      encargoIA: rawParsed, polizaIA: pol, propuesta, campos: CAMPOS_ENCARGO,
+      encargoIA: rawParsed, polizaIA: pol, propuesta, campos: CAMPOS_ENCARGO.concat(CAMPOS_RIESGO_POLIZA),
     }), ...datosDelPanel(panel,propuesta)});
     // Desde el panel se va directo a generar: lo leído se revisa dentro del informe.
     setStep(inicio==="panel"?"generar":"review");
@@ -1745,21 +1728,21 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
             }
           </div>
           <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-            <Inp label="Nº Siniestro / Referencia" value={data.numReferencia} ia={deIA("numReferencia")} onChange={s("numReferencia")} origen={<Origen enc={data} campo="numReferencia"/>} required mono/>
-            <Inp label="Nº Póliza" value={data.numPoliza} ia={deIA("numPoliza")} onChange={s("numPoliza")} origen={<Origen enc={data} campo="numPoliza"/>}/>
+            <Inp label="Nº Siniestro / Referencia" value={data.numReferencia} ia={deIA("numReferencia")} onChange={s("numReferencia")} required mono/>
+            <Inp label="Nº Póliza" value={data.numPoliza} ia={deIA("numPoliza")} onChange={s("numPoliza")}/>
           </div>
           <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-            <Inp label="Ramo" value={data.ramo} ia={deIA("ramo")} onChange={s("ramo")} origen={<Origen enc={data} campo="ramo"/>}/>
+            <Inp label="Ramo" value={data.ramo} ia={deIA("ramo")} onChange={s("ramo")}/>
             <Inp label="Garantía afectada" value={data.garantia} ia={deIA("garantia")} onChange={s("garantia")}/>
           </div>
           <Inp label="Producto contratado" value={data.productoContratado} ia={deIA("productoContratado")} onChange={s("productoContratado")} placeholder="Ej: Multirriesgo Empresa" hint={data.polizaAdjunta?"Extraído de la póliza":"Adjunta la póliza para extraer automáticamente"}/>
           <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-            <Inp label="Causa" value={data.causa} ia={deIA("causa")} onChange={s("causa")} origen={<Origen enc={data} campo="causa"/>}/>
-            <Inp label="Nº de Encargo" value={data.numExpInterno} ia={deIA("numExpInterno")} onChange={s("numExpInterno")} origen={<Origen enc={data} campo="numExpInterno"/>}/>
+            <Inp label="Causa" value={data.causa} ia={deIA("causa")} onChange={s("causa")}/>
+            <Inp label="Nº de Encargo" value={data.numExpInterno} ia={deIA("numExpInterno")} onChange={s("numExpInterno")}/>
           </div>
           <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-            <Inp label="Fecha Encargo" value={data.fechaEncargo} ia={deIA("fechaEncargo")} onChange={s("fechaEncargo")} origen={<Origen enc={data} campo="fechaEncargo"/>} placeholder="dd/mm/aaaa"/>
-            <Inp label="Fecha Siniestro" value={data.fechaSiniestro} ia={deIA("fechaSiniestro")} onChange={s("fechaSiniestro")} origen={<Origen enc={data} campo="fechaSiniestro"/>} placeholder="dd/mm/aaaa"/>
+            <Inp label="Fecha Encargo" value={data.fechaEncargo} ia={deIA("fechaEncargo")} onChange={s("fechaEncargo")} placeholder="dd/mm/aaaa"/>
+            <Inp label="Fecha Siniestro" value={data.fechaSiniestro} ia={deIA("fechaSiniestro")} onChange={s("fechaSiniestro")} placeholder="dd/mm/aaaa"/>
           </div>
           <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}><FechaVisita enc={data} onChange={s("fechaVisita")}/></div>
         </Card>
@@ -1767,10 +1750,10 @@ const UploadEncargo = ({onDone,onTokens,nav,user,onBloqueo}) => {
         <Card s={{marginBottom:12}}>
           <SectionLabel><MapPin size={12}/>Asegurado y Localización</SectionLabel>
           <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-            <Inp label="Asegurado / Tomador" value={data.asegurado} ia={deIA("asegurado")} onChange={s("asegurado")} origen={<Origen enc={data} campo="asegurado"/>} required/>
-            <Inp label="NIF / CIF" value={data.nifAsegurado} ia={deIA("nifAsegurado")} onChange={s("nifAsegurado")} origen={<Origen enc={data} campo="nifAsegurado"/>}/>
+            <Inp label="Asegurado / Tomador" value={data.asegurado} ia={deIA("asegurado")} onChange={s("asegurado")} required/>
+            <Inp label="NIF / CIF" value={data.nifAsegurado} ia={deIA("nifAsegurado")} onChange={s("nifAsegurado")}/>
           </div>
-          <Inp label="Lugar de intervención" value={data.lugarIntervencion} ia={deIA("lugarIntervencion")} onChange={s("lugarIntervencion")} origen={<Origen enc={data} campo="lugarIntervencion"/>} required/>
+          <Inp label="Lugar de intervención" value={data.lugarIntervencion} ia={deIA("lugarIntervencion")} onChange={s("lugarIntervencion")} required/>
           <div className="grid3" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12}}>
             <Inp label="Código postal" value={data.codigoPostal} ia={deIA("codigoPostal")} onChange={s("codigoPostal")} placeholder="Ej: 17230"/>
             <Inp label="Municipio" value={data.municipio} ia={deIA("municipio")} onChange={s("municipio")} placeholder="Ej: Palamós"/>
@@ -2148,7 +2131,7 @@ const redCatastro = {
 };
 
 // ─── SECCIÓN 1 ────────────────────────────────────────────────────────────────
-const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
+const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onAutoAnexo,scrollRef}) => {
   const [calSug,setCalSug]     = useState("");
   const [aiLoad,setAiLoad]     = useState(false);
   const [aiErr,setAiErr]       = useState("");
@@ -2187,7 +2170,7 @@ const Sec1 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAne
     // Depende de los campos de origen de la póliza: si la extracción llega
     // después del primer render, el auto-relleno se dispara igualmente. Las
     // guardas !data.X evitan sobrescribir ediciones del perito.
-  },[enc.tipoVivienda, enc.usoVivienda, enc.ubicacionVivienda, enc.calidadPóliza]);
+  },[enc.tipoVivienda, enc.usoVivienda, enc.ubicacionVivienda, enc.calidadPóliza, enc.construccionPoliza, enc.superficiePoliza, enc.anoPoliza, enc.estadoPoliza]);
 
   // Auto-init instant text
   useEffect(()=>{
@@ -2473,9 +2456,8 @@ ${reglasRedaccionIA(enc)}`,
 };
 
 // ─── SECCIÓN 2 ────────────────────────────────────────────────────────────────
-const Sec2 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onSave,onAutoAnexo,scrollRef}) => {
+const Sec2 = ({data,onChange,onPatch,enc,onTokens,onNext,onPrev,onAutoAnexo,scrollRef}) => {
   const [improving,setImproving] = useState(false);
-  const [saved,setSaved]         = useState(false);
   const [meteoLoad,setMeteoLoad] = useState(false);
   const [meteoErr,setMeteoErr]   = useState("");
   const [iaErr,setIaErr]         = useState("");
@@ -2521,7 +2503,6 @@ ${reglasRedaccionIA(enc)}`,
     setImproving(false);
   };
 
-  const handleSave = () => { onSave?.(); setSaved(true); setTimeout(()=>setSaved(false),2500); };
 
   const hayResultado = !!(data.meteo||data.textoAI);
   const s2b = s2BlockStates(data,enc);
@@ -2595,7 +2576,7 @@ ${reglasRedaccionIA(enc)}`,
       )}
 
 
-      <NavBottom onPrev={onPrev} onSave={handleSave} onNext={onNext} saved={saved}
+      <NavBottom onPrev={onPrev} onNext={onNext}
         prevLabel="Verificación del Riesgo" nextLabel="Siguiente: Valoración de Daños"/>
     </div>
   );
@@ -2629,11 +2610,11 @@ const PartidaCard = ({p,pr,vRepos,ivaAmt,vReal,showIVA,showDepr,perceptores,onCa
   return (
     <article className="partida-card" style={p.cobertura===false?{borderLeft:`5px solid ${C.red}`}:undefined}>
       {p.oficio&&<div style={{fontSize:13,fontWeight:700,color:C.muted}}>{p.oficio}</div>}
-      <h4 style={{fontSize:17,fontWeight:600,lineHeight:1.35,marginBottom:6,overflowWrap:"anywhere"}}>{p.desc||"Partida sin descripción"}</h4>
+      <h4 style={{fontSize:17,fontWeight:600,lineHeight:1.35,marginBottom:6,overflowWrap:"anywhere"}}>{p.desc||"Oficio sin descripción"}</h4>
       {p.cobertura===false&&<div style={{fontSize:14,fontWeight:700,color:C.red,marginBottom:4}}>Sin cobertura</div>}
       {linea(`${pr.uds||1} × ${fmt(pr.p||0)} €`,`${fmt(vRepos)} €`)}
       {showIVA&&p.ivaOn&&linea(`IVA ${p.iva||21} %`,`${fmt(ivaAmt)} €`)}
-      {showDepr&&p.depr&&linea("Depreciación",`${p.pctDepr||0} %`)}
+      {showDepr&&p.depr&&linea(p.pctDepr&&vReal-ivaAmt===vRepos?"Depreciación (valor de nuevo: no se descuenta)":"Depreciación",`${p.pctDepr||0} %`)}
       {linea("Valor real",`${fmt(vReal)} €`,true)}
       {p.perceptor&&p.perceptor!=="Asegurado"&&linea("Perceptor",p.perceptor)}
       {abierta&&<div style={{display:"grid",gap:12,borderTop:`1px solid ${C.border}`,marginTop:10,paddingTop:12}}>
@@ -2656,15 +2637,15 @@ const PartidaCard = ({p,pr,vRepos,ivaAmt,vReal,showIVA,showDepr,perceptores,onCa
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           {onSubir&&<button className="pie-chip" onClick={onSubir}>Subir</button>}
           {onBajar&&<button className="pie-chip" onClick={onBajar}>Bajar</button>}
-          <button className="pie-chip" style={{color:C.red}} onClick={()=>{if(confirm("¿Eliminar esta partida?"))onBorrar();}}>Eliminar</button>
+          <button className="pie-chip" style={{color:C.red}} onClick={()=>{if(confirm("¿Eliminar este oficio?"))onBorrar();}}>Eliminar</button>
         </div>
       </div>}
-      <button className="btn-g" style={{width:"100%",marginTop:10,padding:"8px 14px"}} aria-expanded={abierta} onClick={()=>setAbierta(a=>!a)}>{abierta?"Hecho":"Editar partida"}</button>
+      <button className="btn-g" style={{width:"100%",marginTop:10,padding:"8px 14px"}} aria-expanded={abierta} onClick={()=>setAbierta(a=>!a)}>{abierta?"Hecho":"Editar oficio"}</button>
     </article>
   );
 };
 
-const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,informeId,onTokens,onNext,onPrev,onSave,scrollRef}) => {
+const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,informeId,onTokens,onNext,onPrev,scrollRef}) => {
   // Escrituras que llegan tarde, al volver de la IA o de una subida. Cambian
   // solo sus campos, sobre el estado más reciente de la Sección 3: con
   // onChange({...data,…}) se pisaba todo lo hecho mientras tanto —lo que el
@@ -2690,7 +2671,6 @@ const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,
   const [genLoad,setGenLoad]     = useState(false);
   const [genMsg,setGenMsg]       = useState(null); // {tipo:"error"|"aviso", texto}
   const [editParams,setEditParams] = useState(false); // despliega Parámetros de Garantía bajo el contexto
-  const [saved,setSaved]         = useState(false);
   const [dragIdx,setDragIdx]     = useState(null);
   const [overIdx,setOverIdx]     = useState(null);
   const facRef                   = useRef();
@@ -2708,7 +2688,8 @@ const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,
   const showDepr  = !(docMode&&reparador);           // reparador: sin depreciación
 
   // Usa la fuente única global calcPartida
-  const calc = calcPartida;
+  // con la depreciación que toca según el valor de nuevo de la póliza.
+  const calc = p => calcPartida(conValorNuevo(p,data));
   const rowsActivas = getPartidas(data);
   // Subtotal de reposición de las partidas con cobertura SIN los costes indirectos
   const baseReposCov = sumRepos((partidas||[]).filter(x=>!x.indirecto&&x.cobertura!==false));
@@ -2762,12 +2743,11 @@ const Sec3 = ({data,onChange,onPatch,enAnexos,onTraerAnexos,enc,s1,token,userId,
 
   // Auto-rellenar concepto de garantía y franquicia desde encargo/póliza (editable después)
   useEffect(()=>{
-    const patch = rellenoGarantia(data, enc||{});
+    const patch = {...rellenoGarantia(data, enc||{}),...rellenoValorNuevo(data, enc||{})};
     if(Object.keys(patch).length) onChange({...data,...patch});
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[enc?.garantia,enc?.causa,enc?.franquicia]);
+  },[enc?.garantia,enc?.causa,enc?.franquicia,enc?.valorNuevo]);
 
-  const handleSave = () => { onSave?.(); setSaved(true); setTimeout(()=>setSaved(false),2500); };
 
   // ── AI: mejorar texto descripción ────────────────────────────────────────
   const improveText = async () => {
@@ -2804,10 +2784,10 @@ ${reglasRedaccionIA(enc)}`,
       const {partidas:rows, sinPrecio} = partidasDeBaremo(j);
       const aplicada = setLateTablaIA(rows.map(sanP), "baremo", [], huellaAntes);
       setGenMsg(mensajeTrasTablaIA({aplicada, tipo:"baremo", mensajeNormal: sinPrecio>0
-        ? {tipo:"aviso",texto:`Tabla generada. ${sinPrecio} ${sinPrecio===1?"partida no está":"partidas no están"} en el baremo: revisa su precio, se ${sinPrecio===1?"ha añadido":"han añadido"} a 0 €.`}
+        ? {tipo:"aviso",texto:`Tabla generada. ${sinPrecio} ${sinPrecio===1?"oficio no está":"oficios no están"} en el baremo: revisa su precio, se ${sinPrecio===1?"ha añadido":"han añadido"} a 0 €.`}
         : null}));
     } else {
-      setGenMsg({tipo:"aviso",texto:"La IA no ha encontrado partidas del baremo que encajen con esta descripción. Detalla más los daños (material, superficie, estancia) y vuelve a intentarlo."});
+      setGenMsg({tipo:"aviso",texto:"La IA no ha encontrado oficios del baremo que encajen con esta descripción. Detalla más los daños (material, superficie, estancia) y vuelve a intentarlo."});
     }
     setGenLoad(false);
   };
@@ -2974,7 +2954,7 @@ ${reglasRedaccionIA(enc)}`,
 
       {/* CÓMO SE VALORA — modo + la acción que ese modo necesita, en la misma tarjeta */}
       <Block title="Cómo se valora" done={s3b[1]}
-        summary={`${esBaremo?"A modo informativo":esPresup?"Por presupuesto":"Por factura"}${data.perceptorTipo?" · Perceptor: "+(data.perceptorTipo==="asegurado"?"Asegurado":data.perceptorTipo==="perjudicado"?"Perjudicado":"Reparador"):""}${esBaremo?" · "+partidas.length+" partidas":""}`}>
+        summary={`${esBaremo?"A modo informativo":esPresup?"Por presupuesto":"Por factura"}${data.perceptorTipo?" · Perceptor: "+(data.perceptorTipo==="asegurado"?"Asegurado":data.perceptorTipo==="perjudicado"?"Perjudicado":"Reparador"):""}${esBaremo?" · "+partidas.length+" oficios":""}`}>
         <div style={{display:"flex",gap:8,marginBottom:docMode||esBaremo?14:0}}>
           {[{v:"baremo",l:"A modo informativo"},{v:"presupuesto",l:"Por Presupuesto"},{v:"factura",l:"Por Factura"}].map(m=>(
             <button key={m.v} onClick={()=>onChange({...data,modoValoracion:m.v})}
@@ -3058,7 +3038,7 @@ ${reglasRedaccionIA(enc)}`,
             <AlertTriangle size={13} style={{flexShrink:0,marginTop:2}}/><span>{errFac}</span>
           </div>}
           {facturas.length>0&&<Btn primary full onClick={extractFromFacturas} disabled={genLoad}>
-            {genLoad?<><Spin/>Extrayendo partidas…</>:<><Sparkles size={13}/>Extraer tabla desde {facturas.length} {esFactura?"factura":"presupuesto"}{facturas.length>1?"s":""}</>}
+            {genLoad?<><Spin/>Extrayendo oficios…</>:<><Sparkles size={13}/>Extraer tabla desde {facturas.length} {esFactura?"factura":"presupuesto"}{facturas.length>1?"s":""}</>}
           </Btn>}
           {genMsg&&(
             <div style={{display:"flex",alignItems:"flex-start",gap:7,marginTop:10,padding:"8px 12px",borderRadius:7,fontSize:14,
@@ -3125,7 +3105,7 @@ ${reglasRedaccionIA(enc)}`,
           if(!ejemplo) return null;
           const {vRepos,ivaAmt,vReal} = calc(ejemplo);
           return <div style={{color:C.muted,marginTop:4}}>
-            {ejemplo.desc||"Partida"}: {fmt(vRepos)} €{ejemplo.depr?` × (1 − ${fmt(ejemplo.pctDepr||0)}%)`:""}{ejemplo.ivaOn?` + ${fmt(ivaAmt)} € IVA`:""} = <b>{fmt(vReal)} €</b>
+            {ejemplo.desc||"Oficio"}: {fmt(vRepos)} €{ejemplo.depr?` × (1 − ${fmt(ejemplo.pctDepr||0)}%)`:""}{ejemplo.ivaOn?` + ${fmt(ivaAmt)} € IVA`:""} = <b>{fmt(vReal)} €</b>
           </div>;
         })()}
       </Formula>
@@ -3138,7 +3118,7 @@ ${reglasRedaccionIA(enc)}`,
             <span className="solo-ancho"><Btn sm onClick={()=>addRow(tabla.key)}><Plus size={11}/>Fila</Btn></span>
           </div>
           <div className="solo-movil" style={{flexDirection:"column"}}>
-            {tabla.rows.length===0&&<p style={{padding:"12px 0",color:C.muted,fontSize:15}}>Sin partidas de {tabla.titulo.toLowerCase()} todavía</p>}
+            {tabla.rows.length===0&&<p style={{padding:"12px 0",color:C.muted,fontSize:15}}>Sin oficios de {tabla.titulo.toLowerCase()} todavía</p>}
             {tabla.rows.map((p,k)=>{
               const i = partidas.indexOf(p);
               const pr = p.indirecto?{...p,uds:1,p:+(baseReposCov*PCT_INDIRECTO/100).toFixed(2)}:p;
@@ -3149,7 +3129,7 @@ ${reglasRedaccionIA(enc)}`,
             {tabla.rows.length>0&&<div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",background:C.accentLight,color:C.accent,borderRadius:9,padding:"12px 14px",fontWeight:700,fontSize:17}}>
               <span>Valor real, {tabla.titulo.toLowerCase()}</span><span style={{fontVariantNumeric:"tabular-nums"}}>{fmt(tabla.sub.real)} €</span></div>}
           </div>
-          <button className="btn-g solo-movil" style={{width:"100%",marginTop:10}} onClick={()=>addRow(tabla.key)}><Plus size={20}/>Añadir partida</button>
+          <button className="btn-g solo-movil" style={{width:"100%",marginTop:10}} onClick={()=>addRow(tabla.key)}><Plus size={20}/>Añadir oficio</button>
           <div className="solo-ancho" style={{overflowX:"auto"}}>
             <table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
               <thead><tr style={{background:C.ink}}>
@@ -3159,7 +3139,7 @@ ${reglasRedaccionIA(enc)}`,
               </tr></thead>
               <tbody>
                 {tabla.rows.length===0&&<tr><td colSpan={10+(showIVA?1:0)+(showDepr?1:0)} style={{padding:20,textAlign:"center",color:C.muted,fontSize:14}}>
-                  Sin partidas de {tabla.titulo.toLowerCase()} todavía
+                  Sin oficios de {tabla.titulo.toLowerCase()} todavía
                 </td></tr>}
                 {tabla.rows.map(p=>{
                   const i = partidas.indexOf(p);
@@ -3203,6 +3183,7 @@ ${reglasRedaccionIA(enc)}`,
                           <input type="checkbox" checked={!!p.depr} onChange={e=>updP(i,"depr",e.target.checked)} style={{cursor:"pointer"}}/>
                           {p.depr&&<InpCell val={p.pctDepr} onChange={v=>updP(i,"pctDepr",v)} type="number" w={32} min={0} max={100}/>}
                         </div>
+                        {conValorNuevo(p,data)!==p&&<div style={{fontSize:11.5,color:C.muted,textAlign:"center"}}>Valor de nuevo: no se descuenta</div>}
                       </td>}
                       <td style={{padding:"4px 5px",textAlign:"right",fontWeight:600,fontVariantNumeric:"tabular-nums"}}>{fmt(vReal)}</td>
                       <td style={{padding:"4px 4px"}}>
@@ -3219,7 +3200,7 @@ ${reglasRedaccionIA(enc)}`,
                           <span style={{width:9,height:9,borderRadius:"50%",display:"inline-block",background:p.cobertura!==false?C.green:C.red}}/>
                         </button>
                       </td>
-                      <td><button onClick={()=>delP(i)} aria-label="Eliminar partida" style={{background:"none",border:"none",cursor:"pointer",color:C.muted,padding:"2px"}}><X size={11}/></button></td>
+                      <td><button onClick={()=>delP(i)} aria-label="Eliminar oficio" style={{background:"none",border:"none",cursor:"pointer",color:C.muted,padding:"2px"}}><X size={11}/></button></td>
                     </tr>
                   );
                 })}
@@ -3277,7 +3258,7 @@ ${reglasRedaccionIA(enc)}`,
         )}
       </Card>}
 
-      <NavBottom onPrev={onPrev} onSave={handleSave} onNext={onNext} saved={saved}
+      <NavBottom onPrev={onPrev} onNext={onNext}
         prevLabel="Causas y Circunstancias" nextLabel="Siguiente: Cobertura e Indemnización"/>
     </div>
   );
@@ -3287,8 +3268,7 @@ ${reglasRedaccionIA(enc)}`,
 // SEC4_INTROS, sec4IntroAuto y sec4IndemnAuto viven en lib/dominio/textosInforme.js:
 // las usan también las exportaciones, que aplican la misma regla al exportar.
 
-const Sec4 = ({data,onChange,enc,s1,s3,anexos,onTokens,onNext,onPrev,onSave,scrollRef}) => {
-  const [saved,setSaved] = useState(false);
+const Sec4 = ({data,onChange,enc,s1,s3,anexos,onTokens,onNext,onPrev,scrollRef}) => {
   const s = f => v => onChange({...data,[f]:v});
 
   const partidas  = getPartidas(s3);
@@ -3320,7 +3300,6 @@ const Sec4 = ({data,onChange,enc,s1,s3,anexos,onTokens,onNext,onPrev,onSave,scro
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[enc?.garantia,enc?.causa,enc?.descripciones,modoVal,indemn,s3?.perceptorTipo,s3?.partidas,hayDocs]);
 
-  const handleSave = () => { onSave?.(); setSaved(true); setTimeout(()=>setSaved(false),2500); };
 
   const RestoreBtn = ({onClick}) => (
     <button onClick={onClick} style={{fontSize:13,color:C.accent,background:"none",border:"none",cursor:"pointer",padding:"2px 6px",fontFamily:"inherit",
@@ -3461,7 +3440,7 @@ const Sec4 = ({data,onChange,enc,s1,s3,anexos,onTokens,onNext,onPrev,onSave,scro
         })()}
       </Card>
 
-      <NavBottom onPrev={onPrev} onSave={handleSave} onNext={onNext} saved={saved}
+      <NavBottom onPrev={onPrev} onNext={onNext}
         prevLabel="Valoración de Daños" nextLabel="Siguiente: Fotos y anexos"/>
     </div>
   );
@@ -3562,7 +3541,7 @@ const subirDeCola = async ({archivo,destino,orden},{token,userId,informeId}) => 
     ...(esFoto?{fecha:fecha.toISOString()}:{size:archivo.size}),...(orden!=null?{orden}:{})};
 };
 
-const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,userId,informeId,scrollRef}) => {
+const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,token,userId,informeId,scrollRef}) => {
   // "Facturas" y "Presupuestos" van en pestañas separadas (antes compartían una
   // sola con un contador conjunto): son documentos distintos y así se ve de un
   // vistazo cuál de los dos falta sin tener que entrar a mirar.
@@ -3575,7 +3554,6 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
     {id:"otros",    icon:FileText,   label:"Otros"},
   ];
   const [tab,setTab]       = useState("fotos");
-  const [saved,setSaved]   = useState(false);
   const [dragging,setDrag] = useState(false);
   const [uploading,setUploading] = useState([]); // nombres de archivo en curso
   const [uploadErr,setUploadErr] = useState('');
@@ -3635,7 +3613,6 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
     onChange({...data,[tab]:bucket.filter(i=>i.id!==id)});
     borrarArchivoAnexo(item, token);
   };
-  const handleSave = () => { onSave?.(); setSaved(true); setTimeout(()=>setSaved(false),2500); };
   const total = tabs.reduce((a,t)=>a+(data[t.id]||[]).length,0);
 
   const handleDrop = e => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); };
@@ -3716,7 +3693,8 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
                 </button>
               </div>
               <div style={{padding:8}}>
-                {tab==="fotos"&&<div style={{fontSize:13,fontWeight:700,color:C.accent,marginBottom:5}}>Foto {idx+1}</div>}
+                {tab==="fotos"&&<div style={{display:"flex",alignItems:"center",gap:6,marginBottom:5}}><span style={{fontSize:13,fontWeight:700,color:C.accent,flex:1}}>Foto {idx+1}</span>
+                  {[[-1,"Antes"],[1,"Después"]].map(([d,t])=>{ const otra=bucket[idx+d]; return <button key={t} className="pie-chip" disabled={!otra} style={{opacity:otra?1:.4}} aria-label={`Mover la foto ${idx+1} ${t.toLowerCase()}`} onClick={()=>onPatch(a=>({...a,fotos:moverFoto(a.fotos||[],item.id,otra.id)}))}>{t}</button>; })}</div>}
                 {tab==="fotos"&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>
                   {PIES_FOTO.map(t=><button key={t} className="pie-chip" aria-pressed={item.caption===t} onClick={()=>updI(item.id,"caption",item.caption===t?"":t)}>{t}</button>)}
                 </div>}
@@ -3729,7 +3707,7 @@ const SecAnexos = ({data,onChange,onPatch,casoId,s3,onPrev,onNext,onSave,token,u
         :<div style={{textAlign:"center",padding:28,color:C.muted,fontSize:15}}>Sin archivos en este apartado</div>
       }
 
-      <NavBottom onPrev={onPrev} onSave={handleSave} onNext={onNext} saved={saved}
+      <NavBottom onPrev={onPrev} onNext={onNext}
         prevLabel="Cobertura-Indemnización" nextLabel="Siguiente: ver el informe"/>
     </div>
   );
@@ -4335,11 +4313,12 @@ const exportPDF = (cData, dniPerito='') => {
 // Último paso: comprobación por secciones y descarga. Los errores que impiden
 // exportar (P-29, `bloqueantes`) desactivan las dos descargas; lo demás avisa
 // y deja seguir.
-const PantallaExportar = ({cData, perfil, imagenes, gabinete, token, filas, bloqueantes, estadoRevision, onGoTo, onInicio, onExported}) => {
-  const inicial = peritoDesdePerfil(perfil);
-  const [dni,setDni]         = useState(inicial.dni);
-  const [perito,setPerito]   = useState(inicial.nombre);
-  const [telPerito,setTel]   = useState(inicial.telefono);
+const DATOS_FIRMA = [["nombre","Nombre","Nombre completo"],["telefono","Teléfono","Ej: 93 118 51 38"],["dni","DNI","Ej: B13809660"]];
+const PantallaExportar = ({cData, onPerfil, perfil, imagenes, gabinete, token, filas, bloqueantes, estadoRevision, onGoTo, onInicio, onExported}) => {
+  // La firma sale del perfil; aquí solo se escribe lo que allí falte.
+  const delPerfil = peritoDesdePerfil(perfil), [escrito,setEscrito] = useState({}), [alAbrir] = useState(delPerfil);
+  const faltaPerito = DATOS_FIRMA.map(([k])=>k).filter(k=>!delPerfil[k]||(escrito[k]!==undefined&&!alAbrir[k]));
+  const {nombre:perito,telefono:telPerito,dni} = Object.fromEntries(DATOS_FIRMA.map(([k])=>[k,faltaPerito.includes(k)&&escrito[k]!==undefined?escrito[k]:delPerfil[k]]));
   const [pdfLoad,setPdfLoad] = useState(false);
   const [wrdLoad,setWrdLoad] = useState(false);
   const [pdfOk,setPdfOk]   = useState(false);
@@ -4401,12 +4380,14 @@ const PantallaExportar = ({cData, perfil, imagenes, gabinete, token, filas, bloq
 
       <h3 style={{fontSize:21,fontWeight:600,margin:"26px 0 12px"}}>Tus datos para la firma</h3>
       <Card>
+        <p style={{fontSize:16,color:C.muted,marginBottom:12}}>Salen de «Mi perfil».{faltaPerito.length>0&&" Escribe lo que falta y quedará guardado para los siguientes informes."}</p>
         <div className="grid3" style={{display:"grid",gridTemplateColumns:"1.4fr 1fr 1fr",gap:12}}>
-          <div><Lbl c="Nombre"/><input aria-label="Nombre del perito" value={perito} onChange={e=>setPerito(e.target.value)} placeholder="Nombre completo" style={inpStyle(false)}/></div>
-          <div><Lbl c="Teléfono"/><input aria-label="Teléfono del perito" value={telPerito} onChange={e=>setTel(e.target.value)} placeholder="Ej: 93 118 51 38" style={inpStyle(false)}/></div>
-          <div><Lbl c="DNI"/><input aria-label="DNI del perito" value={dni} onChange={e=>setDni(e.target.value)} placeholder="Ej: B13809660" style={inpStyle(false)}/></div>
+          {DATOS_FIRMA.map(([k,etiqueta,ejemplo])=><div key={k}><Lbl c={etiqueta}/>
+            {faltaPerito.includes(k)
+              ?<input aria-label={`${etiqueta} del perito`} value={escrito[k]||""} onChange={e=>setEscrito(x=>({...x,[k]:e.target.value}))} placeholder={ejemplo} style={inpStyle(false)}/>
+              :<div style={{fontSize:17,fontWeight:600,overflowWrap:"anywhere"}}>{delPerfil[k]}</div>}</div>)}
         </div>
-        <div style={{fontSize:14.5,color:C.muted,marginTop:8}}>Si los cambias, se guardan para los siguientes informes.</div>
+        {onPerfil&&<button className="btn-g n" style={{marginTop:14}} onClick={onPerfil}><User size={18}/>Cambiarlos en Mi perfil</button>}
         {imagenes?.firma
           ?<label style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",marginTop:14,fontSize:17,cursor:"pointer",minHeight:44}}>
             <input type="checkbox" checked={conFirma} onChange={e=>setConFirma(e.target.checked)} style={{width:22,height:22,flexShrink:0}}/>
@@ -4463,10 +4444,8 @@ const CAMPOS_OBLIGATORIOS = ["compania","numReferencia","asegurado","lugarInterv
 const NOMBRE_ORIGEN = {compania:"compañía",numReferencia:"referencia",numPoliza:"nº de póliza",ramo:"ramo",causa:"causa",fechaEncargo:"fecha de encargo",
   fechaSiniestro:"fecha del siniestro",numExpInterno:"expediente interno",asegurado:"asegurado",nifAsegurado:"NIF",lugarIntervencion:"lugar",
   capitalContinente:"continente",capitalContenido:"contenido",franquicia:"franquicia",fechaEfecto:"fecha de efecto"};
-const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
-  const [saved, setSaved] = useState(false);
+const SecEncargo = ({enc, onUpdate, onNext, scrollRef}) => {
   const s = f => v => onUpdate({...enc, [f]:v});
-  const handleSave = () => { onSave?.(); setSaved(true); setTimeout(()=>setSaved(false),2500); };
 
   const extraidos = CAMPOS_ENCARGO.filter(f=>enc[f]!=null&&enc[f]!=="").length;
   const faltanObl = CAMPOS_OBLIGATORIOS.filter(f=>!enc[f]).length;
@@ -4498,31 +4477,31 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
           </select>
         </div>
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-          <Inp label="Nº Referencia / Siniestro" value={enc.numReferencia} onChange={s("numReferencia")} origen={<Origen enc={enc} campo="numReferencia"/>} required mono/>
-          <Inp label="Nº Póliza" value={enc.numPoliza} onChange={s("numPoliza")} origen={<Origen enc={enc} campo="numPoliza"/>}/>
+          <Inp label="Nº Referencia / Siniestro" value={enc.numReferencia} onChange={s("numReferencia")} required mono/>
+          <Inp label="Nº Póliza" value={enc.numPoliza} onChange={s("numPoliza")}/>
         </div>
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-          <Inp label="Ramo" value={enc.ramo} onChange={s("ramo")} origen={<Origen enc={enc} campo="ramo"/>}/>
+          <Inp label="Ramo" value={enc.ramo} onChange={s("ramo")}/>
           <Inp label="Garantía afectada" value={enc.garantia} onChange={s("garantia")}/>
         </div>
         <Inp label="Producto contratado" value={enc.productoContratado} onChange={s("productoContratado")} placeholder="Ej: Multirriesgo Empresa"/>
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-          <Inp label="Causa" value={enc.causa} onChange={s("causa")} origen={<Origen enc={enc} campo="causa"/>}/>
-          <Inp label="Nº de Encargo" value={enc.numExpInterno} onChange={s("numExpInterno")} origen={<Origen enc={enc} campo="numExpInterno"/>}/>
+          <Inp label="Causa" value={enc.causa} onChange={s("causa")}/>
+          <Inp label="Nº de Encargo" value={enc.numExpInterno} onChange={s("numExpInterno")}/>
         </div>
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-          <Inp label="Fecha Encargo" value={enc.fechaEncargo} onChange={s("fechaEncargo")} origen={<Origen enc={enc} campo="fechaEncargo"/>} placeholder="dd/mm/aaaa"/>
-          <Inp label="Fecha Siniestro" value={enc.fechaSiniestro} onChange={s("fechaSiniestro")} origen={<Origen enc={enc} campo="fechaSiniestro"/>} placeholder="dd/mm/aaaa"/>
+          <Inp label="Fecha Encargo" value={enc.fechaEncargo} onChange={s("fechaEncargo")} placeholder="dd/mm/aaaa"/>
+          <Inp label="Fecha Siniestro" value={enc.fechaSiniestro} onChange={s("fechaSiniestro")} placeholder="dd/mm/aaaa"/>
         </div>
       </Block>
 
       <Block title={<><MapPin size={12} style={{verticalAlign:"-2px",marginRight:5}}/>Asegurado y Localización</>}
         done={eb[1]} summary={`${enc.asegurado||"Asegurado sin definir"} · ${enc.lugarIntervencion||"ubicación sin definir"}`}>
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-          <Inp label="Asegurado / Tomador" value={enc.asegurado} onChange={s("asegurado")} origen={<Origen enc={enc} campo="asegurado"/>} required/>
-          <Inp label="NIF / CIF" value={enc.nifAsegurado} onChange={s("nifAsegurado")} origen={<Origen enc={enc} campo="nifAsegurado"/>}/>
+          <Inp label="Asegurado / Tomador" value={enc.asegurado} onChange={s("asegurado")} required/>
+          <Inp label="NIF / CIF" value={enc.nifAsegurado} onChange={s("nifAsegurado")}/>
         </div>
-        <Inp label="Lugar de intervención" value={enc.lugarIntervencion} onChange={s("lugarIntervencion")} origen={<Origen enc={enc} campo="lugarIntervencion"/>} required/>
+        <Inp label="Lugar de intervención" value={enc.lugarIntervencion} onChange={s("lugarIntervencion")} required/>
         <div className="grid3" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:12}}>
           <Inp label="Código postal" value={enc.codigoPostal} onChange={s("codigoPostal")} placeholder="Ej: 17230"/>
           <Inp label="Municipio" value={enc.municipio} onChange={s("municipio")}/>
@@ -4573,7 +4552,7 @@ const SecEncargo = ({enc, onUpdate, onNext, onSave, scrollRef}) => {
         <div className="grid2" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginTop:14}}><FechaVisita enc={enc} onChange={s("fechaVisita")}/></div>
       </Block>
 
-      <NavBottom onSave={handleSave} onNext={onNext} saved={saved} nextLabel="Siguiente: Verificación del Riesgo"/>
+      <NavBottom onNext={onNext} nextLabel="Siguiente: Verificación del Riesgo"/>
     </div>
   );
 };
@@ -4595,8 +4574,7 @@ const leerFacturaIA = async (fac, token, onTokens) => {
 };
 const OPCIONES_INFORME = {
   companias: COMPANIAS.map(c=>[c,c]), tiposRiesgo: TIPOS_USO, calidades: ["Básica","Media","Alta"].map(c=>[c,c]),
-  // [clave, nombre, tipo de uso, categoría]: los tres niveles de la Sección 1 en una sola lista.
-  construccion: Object.entries(ARQ_N2).flatMap(([n1,usos])=>usos.flatMap(n2=>(ARQ_N3[n2]||[]).map(o=>[o.k,o.l,n2,n1]))),
+  construccion: TIPOS_CONSTRUCCION,
 };
 const SECCION_DE = {encargo:0,s1:1,s2:2,s3:3,anexos:3,s4:4};
 
@@ -4691,7 +4669,7 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
       const huellaAntes = huellaTabla(leer().s3?.partidas), previa = leer().s3;
       const j = parseJSON(await pedirIA(peticionBaremo(danos,leer().encargo),onTokens).catch(()=>"")), partidas = iaError(j)?[]:partidasDeBaremo(j).partidas;
       if(partidas.length&&escribirTabla({escribir,partidas,tipo:"baremo",huellaAntes,modelo:MODELO_IA}))
-        setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa?.partidas},que:"nuevas partidas"}));
+        setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa?.partidas},que:"nuevos oficios"}));
     }
     return {errores,vacios};
   };
@@ -4708,8 +4686,8 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
   const leerEncargoOPoliza = async (cuadro,archivo) => {
     const antes = leer().encargo||{}, t = antes.trazaIA||{}, esPoliza = cuadro==="poliza";
     const sinOrigen = r => { const {origenes:_o,...d} = r||{}; return d; };
-    const j = parseConOrigenes(esPoliza ? await leerPolizaPDF(archivo,antes.garantia,onTokens) : await leerEncargoPDF(archivo,onTokens));
-    const error = iaError(j); if(error||!Object.keys(j).length) return {mal:true,texto:`No se ha podido leer ${archivo.name}. ${error||""} No ha cambiado nada.`};
+    const lectura = esPoliza ? await leerPolizaPDF(archivo,antes,onTokens) : {datos:await leerEncargoPDF(archivo,onTokens)};
+    const leido = parseConOrigenes(lectura.datos), error = iaError(leido), j = lectura.garantia&&!error?conGarantia(leido,lectura.garantia):leido; if(error||!Object.keys(j).length) return {mal:true,texto:`No se ha podido leer ${archivo.name}. ${error||""} No ha cambiado nada.`};
     // Sin lectura anterior se parte de lo que hay escrito en el informe.
     const encargoIA = esPoliza?(t.encargoIA||null):j, polizaIA = esPoliza?j:(t.polizaIA||null);
     const base = encargoIA?sinDatosDePerito(sinOrigen(encargoIA)):{...antes,trazaIA:undefined,generado:undefined};
@@ -4720,7 +4698,7 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
     for(const k of ["trazaIA","generado","extras","confirmados","discrepancias","notasVisita","fechaVisita"]) delete nueva[k];
     const huella = await huellaDocumento(archivo,sha256Hex);
     if(huella?.sha256) pdfsAbiertos.set(huella.sha256,archivo);
-    const trazaIA = registroExtraccionEncargo({fecha:new Date().toISOString(),modelo:MODELO_IA,documentos:{...t.documentos,[cuadro]:huella},encargoIA,polizaIA,propuesta:nueva,campos:CAMPOS_ENCARGO});
+    const trazaIA = registroExtraccionEncargo({fecha:new Date().toISOString(),modelo:MODELO_IA,documentos:{...t.documentos,[cuadro]:huella},encargoIA,polizaIA,propuesta:nueva,campos:CAMPOS_ENCARGO.concat(CAMPOS_RIESGO_POLIZA)});
     const c = leer(), f = fusionarEncargo(c,{anterior,nueva,trazaIA}), d = derivadosDelEncargo(c,c.encargo,f.encargo);
     const cambios = {};
     for(const k of new Set([...Object.keys(f.encargo),...Object.keys(c.encargo||{})])) if(f.encargo[k]!==c.encargo?.[k]) cambios[`encargo.${k}`] = f.encargo[k];
@@ -4733,21 +4711,21 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
     aplicar(cambios,{que:esPoliza?"leer la póliza":"leer el encargo"});
     const r = cuales&&(cuales.causas||cuales.danos)?await redactar(cuales):null;
     const n = f.cambiados.length, q = f.conservados.length;
-    return {mal:q>0||!!r?.errores.length,texto:`${archivo.name} leído. ${n===0?"No había datos nuevos.":n===1?"1 dato actualizado.":`${n} datos actualizados.`}${q?` ${q===1?"1 dato que tenías puesto no coincide":`${q} datos que tenías puestos no coinciden`} con el documento: no lo he cambiado, elige tú en las líneas en ámbar.`:""}${r?.errores.length?" No se han podido actualizar los textos: "+r.errores[0]:""}`};
+    return {mal:q>0||!!r?.errores.length||!!lectura.garantia?.aviso,texto:`${archivo.name} leído.${lectura.garantia?.aviso?` ${lectura.garantia.aviso}`:""} ${n===0?"No había datos nuevos.":n===1?"1 dato actualizado.":`${n} datos actualizados.`}${q?` ${q===1?"1 dato que tenías puesto no coincide":`${q} datos que tenías puestos no coinciden`} con el documento: no lo he cambiado, elige tú en las líneas en ámbar.`:""}${r?.errores.length?" No se han podido actualizar los textos: "+r.errores[0]:""}`};
   };
 
   // Una factura o presupuesto que ya está guardado en Anexos.
   const valorarCon = async (items,modo) => {
     const pdfs = items.filter(i=>i.type?.includes("pdf")||/\.pdf$/i.test(i.name)), nombres = items.map(i=>i.name).join(", ");
-    if(!pdfs.length) return {texto:`${nombres}: guardado en los anexos. Es una imagen, así que las partidas tienes que escribirlas tú.`};
+    if(!pdfs.length) return {texto:`${nombres}: guardado en los anexos. Es una imagen, así que los oficios tienes que escribirlos tú.`};
     const que = destinoPartidas(leer(),modo);
     if(que==="guardar") return {texto:`${nombres}: guardado en los anexos. El informe ya se valora con la factura.`};
     const huellaAntes = huellaTabla(leer().s3?.partidas);
     const {partidas,leidos,error} = await leerDocumentos(pdfs,f=>leerFacturaIA(f,token,onTokens));
-    if(!partidas.length) return {mal:true,texto:`${nombres}: guardado, pero no he podido sacar las partidas. ${error||"Escríbelas tú."}`};
+    if(!partidas.length) return {mal:true,texto:`${nombres}: guardado, pero no he podido sacar los oficios. ${error||"Escríbelos tú."}`};
     // Si el perito ha tocado la tabla mientras se leía, se le pregunta (P-28).
     const ahora = que==="poner"&&huellaTabla(leer().s3?.partidas)!==huellaAntes?"proponer":que, ids = leidos.map(d=>d.id), previa = leer().s3||{};
-    const cuantas = partidas.length===1?"1 partida":`${partidas.length} partidas`;
+    const cuantas = partidas.length===1?"1 oficio":`${partidas.length} oficios`;
     if(ahora==="proponer"){
       escribirTabla({escribir,partidas,tipo:"facturas",documentos:leidos,huellaAntes:"(solo propuesta)",modelo:MODELO_IA});
       escribir("s3",s3=>({...s3,propuestaTabla:{modo,docId:ids[0],docIds:ids,nombre:leidos.map(d=>d.name).join(", "),partidas}}));
@@ -4755,7 +4733,7 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
     }
     moverAValoracion(leer(),escribir,modo,ids);
     escribirTabla({escribir,partidas:ahora==="sumar"?[...(leer().s3?.partidas||[]),...partidas]:partidas,tipo:"facturas",documentos:leidos,huellaAntes:huellaTabla(leer().s3?.partidas),modelo:MODELO_IA,otros:{modoValoracion:modo}});
-    setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa.partidas,"s3.modoValoracion":previa.modoValoracion},que:"partidas del documento"}));
+    setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa.partidas,"s3.modoValoracion":previa.modoValoracion},que:"oficios del documento"}));
     return {mal:!!error,texto:`${nombres}: ${cuantas} ${ahora==="sumar"?"añadidas a la valoración":"en la valoración"}. ${error||"Compáralas con el documento."}`};
   };
 
@@ -4784,18 +4762,18 @@ const PantallaRevisar = ({cData, leer, escribir, onUpdate, onTokens, onAutoAnexo
     const previa = leer().s3;
     if(que!=="descartar") moverAValoracion(leer(),escribir,p.modo,p.docIds);
     escribir("s3",s3=>resolverPropuesta(s3,que));
-    setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa.partidas,"s3.modoValoracion":previa.modoValoracion,"s3.propuestaTabla":p},que:"usar las partidas nuevas"}));
+    setHistorial(h=>anotarHistorial(h,{inversos:{"s3.partidas":previa.partidas,"s3.modoValoracion":previa.modoValoracion,"s3.propuestaTabla":p},que:"usar los oficios nuevos"}));
   };
   const quitarDocumento = d => {
     const enTabla = d.donde==="s3"?quitarFactura(leer(),d.id,partidaSinTocar):null;
-    const partidas = enTabla?.quitadas?` También ${enTabla.quitadas===1?"se quitará la partida que salió":`se quitarán las ${enTabla.quitadas} partidas que salieron`} de él.`:"";
+    const partidas = enTabla?.quitadas?` También ${enTabla.quitadas===1?"se quitará el oficio que salió":`se quitarán los ${enTabla.quitadas} oficios que salieron`} de él.`:"";
     if(!confirm(`¿Quitar ${d.nombre}? No se puede recuperar.${partidas}`)) return;
     const item = (d.donde==="s3"?leer().s3?.facturas:leer().anexos?.[d.donde])?.find(x=>x.id===d.id);
     if(enTabla){ escribir("s3",()=>enTabla.s3); setHistorial([]); }
     else escribir("anexos",a=>({...a,[d.donde]:(a[d.donde]||[]).filter(x=>x.id!==d.id)}));
     if(leer().s3?.propuestaTabla?.docIds?.includes(d.id)) escribir("s3",s3=>resolverPropuesta(s3,"descartar"));
     borrarArchivoAnexo(item,token);
-    if(enTabla?.conservadas) setMensaje({texto:`Documento quitado. ${enTabla.conservadas===1?"He dejado 1 partida suya":`He dejado ${enTabla.conservadas} partidas suyas`} porque la habías cambiado.`});
+    if(enTabla?.conservadas) setMensaje({texto:`Documento quitado. ${enTabla.conservadas===1?"He dejado 1 oficio suyo, porque lo habías":`He dejado ${enTabla.conservadas} oficios suyos, porque los habías`} cambiado.`});
   };
 
   const lineas = lineasInforme(cData,{esAtmosferico,opciones:OPCIONES_INFORME}), partidas = lineasPartidas(cData);
@@ -4818,12 +4796,11 @@ const avisosDeRevision = (cData,revision,etiquetas) => revision
   .map(r=>({id:`aviso.${r.codigo}`,etiqueta:etiquetas[r.codigo]||r.codigo,detalle:r.mensaje,falta:r.nivel==="error",aviso:r.nivel!=="error",sec:SECCION_DE[r.secId],irA:r.codigo==="perito"?"exportar":r.secId}))
   .filter(a=>a.falta||!estaConfirmado(cData,a.id,a.detalle));
 
-const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef,parcheRef,onReintentarSubidas,onAnadirArchivos}) => {
+const ReportEditor = ({cData,onPerfil,onUpdate:onUpdateCaso,onBack,user,token,perfil,imagenes,gabinete,comentar,perfilListo,onFlushSave,saveState,onExported,paso,onPaso,alCerrarRef,parcheRef,onReintentarSubidas,onAnadirArchivos}) => {
   // El paso lo lleva App, que es quien sabe volver con «Atrás».
   const exportOpen = paso==="exportar";
   const sec = exportOpen?"informe":paso;
   const setSec = onPaso;
-  const [saving,setSaving]   = useState(false);
   const [ayudaAbierta,setAyudaAbierta] = useState(()=>{ try{ return window.localStorage.getItem("peritia_ayuda")!=="cerrada"; }catch{ return true; } });
   const cambiarAyuda = abierta => { setAyudaAbierta(abierta); try{ window.localStorage.setItem("peritia_ayuda",abierta?"abierta":"cerrada"); }catch{ /* no se recuerda */ } };
   // Piloto: tiempo activo del perito en este informe (editor abierto, pestaña a la
@@ -4896,28 +4873,19 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
   const contentRef = useRef(null);
   useEffect(()=>{ contentRef.current?.scrollTo({top:0,behavior:"auto"}); },[sec,exportOpen]);
 
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      if(onFlushSave) await onFlushSave();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const commonProps = {onNext:goNext,onPrev:goPrev,onSave:handleSave,onTokens:addTokens,scrollRef:contentRef};
+  const commonProps = {onNext:goNext,onPrev:goPrev,onTokens:addTokens,scrollRef:contentRef};
 
   const renderSec = () => {
     switch(sec){
       case "revisar": return <PantallaRevisar cData={cData} leer={()=>cDataRef.current} escribir={(k,fn)=>updLatest(k,fn,cData.id)} onUpdate={onUpdate} onTokens={addTokens} onAutoAnexo={addAutoAnexo}
         revision={revision} etiquetas={REV_LABELS} onAnadirArchivos={archivos=>onAnadirArchivos(cData.id,archivos)} onIr={setSec} token={token}/>;
       case "informe": return <SecInforme enc={cData.encargo||{}} perfil={perfil} s1={cData.s1||{}} s2={cData.s2||{}} s3={cData.s3||{}} s4={cData.s4||{}} anexos={cData.anexos||{}} onGoTo={setSec} token={token}/>;
-      case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>upd("encargo",enc)} onNext={()=>setSec("s1")} onSave={handleSave} scrollRef={contentRef}/>;
+      case "encargo": return <SecEncargo enc={cData.encargo||{}} onUpdate={enc=>upd("encargo",enc)} onNext={()=>setSec("s1")} scrollRef={contentRef}/>;
       case "s1": return <Sec1 data={cData.s1||{}} onChange={v=>upd("s1",v)} onPatch={fn=>updLatest("s1",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
       case "s2": return <Sec2 data={cData.s2||{}} onChange={v=>upd("s2",v)} onPatch={fn=>updLatest("s2",fn,cData.id)} enc={cData.encargo||{}} onAutoAnexo={addAutoAnexo} {...commonProps}/>;
       case "s3": return <Sec3 enAnexos={paraValorar(cData,cData.s3?.modoValoracion)} onTraerAnexos={()=>onUpdate(pasarAValoracion(cDataRef.current,cDataRef.current.s3?.modoValoracion))} data={cData.s3||{}} onChange={v=>upd("s3",v)} onPatch={fn=>updLatest("s3",fn,cData.id)} enc={cData.encargo||{}} s1={cData.s1||{}} token={token} userId={user?.id} informeId={cData._sbId||cData.id} {...commonProps}/>;
       case "s4": return <Sec4 data={cData.s4||{}} onChange={v=>upd("s4",v)} enc={cData.encargo||{}} s1={cData.s1||{}} s3={cData.s3||{}} anexos={cData.anexos||{}} {...commonProps}/>;
-      case "anexos": return <SecAnexos data={cData.anexos||{}} onChange={v=>upd("anexos",v)} onPatch={fn=>updLatest("anexos",fn,cData.id)} casoId={cData.id} s3={cData.s3||{}} onPrev={goPrev} onNext={goNext} onSave={handleSave} token={token} userId={user?.id} informeId={cData._sbId||cData.id} scrollRef={contentRef}/>;
+      case "anexos": return <SecAnexos data={cData.anexos||{}} onChange={v=>upd("anexos",v)} onPatch={fn=>updLatest("anexos",fn,cData.id)} casoId={cData.id} s3={cData.s3||{}} onPrev={goPrev} onNext={goNext} token={token} userId={user?.id} informeId={cData._sbId||cData.id} scrollRef={contentRef}/>;
       default: return null;
     }
   };
@@ -4959,7 +4927,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
   const SECTION_TITLES = {encargo:"Datos del Encargo",s1:"Verificación del Riesgo",s2:"Causas y Circunstancias",s3:"Valoración de Daños",s4:"Cobertura-Indemnización",anexos:"Anexos",informe:"Informe"};
   const REV_LABELS = {error_ia:"Error técnico de la IA",modalidad:"Texto incompatible con la modalidad",indemnizacion:"La propuesta de indemnización no cuadra",indemnizacion_ambigua:"No se ha podido verificar la propuesta de indemnización",
     anexo_no_disponible:"Anexo no disponible",anexo_pdf:"Anexo en PDF",anexo_duplicado:"Posible anexo duplicado",
-    partida_sin_importe:"Partidas sin importe",sin_documento:"Valoración sin documento adjunto",perito:"Datos del perito",fecha_visita:"Fecha de visita"};
+    partida_sin_importe:"Oficios sin importe",sin_documento:"Valoración sin documento adjunto",perito:"Datos del perito",fecha_visita:"Fecha de visita"};
   const revItem = r => ({secId:r.secId,secTitle:SECTION_TITLES[r.secId]||"Informe",label:REV_LABELS[r.codigo]||r.codigo,detalle:r.mensaje,esError:r.nivel==="error",bloquea:!!r.bloquea});
   const pendingList = [];
   [
@@ -5009,7 +4977,7 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
         </div>
         <div className="editor-actions" style={{display:"flex",gap:12,alignItems:"center",flexShrink:0}}>
           {saveState==="saving" && <div style={{color:"rgba(255,255,255,.75)",fontSize:15,display:"flex",alignItems:"center",gap:5}}><Spin/>Guardando…</div>}
-          {saveState==="saved" && <div style={{color:"#6EE7B7",fontSize:15,display:"flex",alignItems:"center",gap:5}}><Check size={16}/>Guardado</div>}
+          {(saveState==="saved"||(saveState==="idle"&&cData._sbId)) && <div title="Los cambios se guardan solos"  style={{color:"#6EE7B7",fontSize:15,display:"flex",alignItems:"center",gap:5}}><Check size={16}/>Guardado</div>}
           {saveState==="error" && <button onClick={()=>onFlushSave?.()} title="No se pudo guardar en la nube. Revisa tu conexión y pulsa para reintentar."
             style={{background:"rgba(192,57,43,.35)",border:"none",borderRadius:7,padding:"6px 10px",cursor:"pointer",color:"#FFD7CF",fontSize:13,fontWeight:700,fontFamily:"inherit",display:"flex",alignItems:"center",gap:5}}>
             <AlertTriangle size={12}/>Sin guardar · Reintentar</button>}
@@ -5064,9 +5032,9 @@ const ReportEditor = ({cData,onUpdate:onUpdateCaso,onBack,user,token,perfil,imag
 
       {/* Único elemento con scroll: la cabecera y los pasos quedan fijos. */}
       <div ref={contentRef} style={{flex:1,minHeight:0,overflowY:"auto",background:C.bg}}>
-        <div className="editor-content" style={{width:"100%",maxWidth:1180,margin:"0 auto",padding:"24px 28px 48px"}}>
+        <div className="editor-content" style={{width:"100%",maxWidth:revisando?1720:1320,margin:"0 auto",padding:"24px 28px 48px"}}>
           {exportOpen
-            ? <PantallaExportar cData={cData} perfil={perfil} imagenes={imagenes} gabinete={gabinete} token={token} filas={filasExportar} bloqueantes={revBloqueantes} estadoRevision={estadoRevision}
+            ? <PantallaExportar cData={cData} onPerfil={onPerfil} perfil={perfil} imagenes={imagenes} gabinete={gabinete} token={token} filas={filasExportar} bloqueantes={revBloqueantes} estadoRevision={estadoRevision}
                 onGoTo={id=>setSec(estadoRevision?"revisar":id)} onInicio={onBack} onExported={(d,formato)=>onExported?.(d,formato,cronoRef.current.retirar())}/>
             : <>
                 {pasoActual&&<details className="ayuda" open={ayudaAbierta}>
@@ -5358,6 +5326,7 @@ export default function App(){
     setActive(u); setCases(p=>p.map(c=>c.id===u.id?{...u,updatedAt:new Date().toISOString()}:c));
     // También sin `_sbId`: el siguiente guardado reintenta crear el expediente.
     colaRef.current.programar(u);
+    if(activeRef.current?.id===u.id) setSaveState("saving"); // se guarda solo en unos segundos
   };
 
   // Guardado inmediato (botón "Guardar cambios"): cancela el debounce y
@@ -5481,7 +5450,7 @@ export default function App(){
   if(view==="perfil") return <>{ventanaComentario}<PerfilPerito perfil={perfil} imagenes={imagenes} gabinete={gabinete} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <>{ventanaComentario}<UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} parcheRef={parcheRef} onReintentarSubidas={reintentarSubidas} onAnadirArchivos={anadirArchivosA} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
+  if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} onPerfil={nav.perfil} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} parcheRef={parcheRef} onReintentarSubidas={reintentarSubidas} onAnadirArchivos={anadirArchivosA} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
     {ventanaComentario}
     <Dashboard cases={cases} aviso={avisoInicio} onCerrarAviso={()=>setAvisoInicio("")} onNew={nav.nuevo} onOpen={openCase} onDelete={deleteCase} user={user} loading={sbLoading} perfil={perfil} nav={nav} memoria={memoriaInicioRef.current}/>

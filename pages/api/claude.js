@@ -5,7 +5,8 @@ export const config = {
     bodyParser: { sizeLimit: '20mb' },
     responseLimit: false,
   },
-  maxDuration: 60,
+  // La póliza puede pasar del minuto. Es el máximo de esta función, no lo que tarda.
+  maxDuration: 120,
 };
 
 // Supabase: la misma regla que el frontend, en un único sitio

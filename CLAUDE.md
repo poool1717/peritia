@@ -22,7 +22,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 | IA | Anthropic API · modelo `claude-sonnet-4-6` |
 | Proxy API | `pages/api/claude.js` (Next.js serverless) |
 | Repositorio | `github.com/poool1717/peritia` (rama `main` = producción, rama `test` = entorno paralelo) |
-| Tests | `vitest` · `npm test` (951 tests) |
+| Tests | `vitest` · `npm test` (982 tests) |
 | CI | GitHub Actions · `.github/workflows/ci.yml` |
 
 ---
@@ -32,8 +32,8 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 ```
 peritia/
 ├── components/
-│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5492 líneas, solo interfaz)
-│   ├── RevisarInforme.jsx   ← informe completo y editable, con su estado por colores y sus documentos
+│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5461 líneas, solo interfaz)
+│   ├── RevisarInforme.jsx   ← informe por apartados y editable, con su estado por colores y sus documentos
 │   ├── PanelDocumentos.jsx  ← primera pantalla de un encargo nuevo: cuadros de documentos, fecha de visita y notas
 │   └── Admin.jsx            ← panel de administración (780 líneas; solo cuentas en public.admins)
 ├── lib/
@@ -54,6 +54,10 @@ peritia/
 │   │   ├── guiaInicio.js    ← guía de primer uso y avisos de «Mi perfil»
 │   │   ├── origenDatos.js   ← página y frase del PDF de cada dato leído por la IA, y si coinciden
 │   │   ├── panelDocumentos.js ← qué entra en cada cuadro, qué falta, fecha de visita y orden de los archivos
+│   │   ├── lecturaPoliza.js ← las dos peticiones de la póliza: datos y texto literal de la garantía
+│   │   ├── tiposConstruccion.js ← tipos de construcción del baremo en sus tres niveles
+│   │   ├── pegado.js        ← une las líneas cortadas al pegar desde un PDF
+│   │   ├── orden.js         ← cambiar el orden de oficios y fotos
 │   │   ├── datosEncargo.js  ← combina lo leído del encargo y de la póliza
 │   │   ├── generarInforme.js ← «Generar informe»: peticiones a la IA, rellenos automáticos y orden de los pasos
 │   │   ├── informeEditable.js ← líneas del informe, su estado (falta, revisar, editado), deshacer y datos añadidos
@@ -75,7 +79,7 @@ peritia/
 │   ├── domain/              ← modelo de dominio y 28 fichas de entidad
 │   └── TECHNICAL_DEBT.md    ← deudas DT-01…DT-24 con prioridad y estado
 ├── knowledge/               ← Knowledge Library: ontología, taxonomía, plantillas, fichas
-├── tests/                   ← 951 tests con vitest, incluido un caso real cerrado
+├── tests/                   ← 982 tests con vitest, incluido un caso real cerrado
 ├── .github/workflows/ci.yml ← CI: tests + balance de llaves + build en cada push y PR
 ├── vitest.config.mjs
 ├── pages/

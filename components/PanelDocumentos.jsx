@@ -13,7 +13,7 @@ import {
 
 const ICONOS = { encargo: FileText, poliza: Shield, visita: Calendar, fotos: Camera, notas: Mic, facturas: Receipt, otros: Folder };
 const ACEPTA = { pdf: ".pdf,application/pdf", imagen: "image/*" };
-const MODOS = [["PRESENCIAL", "En persona"], ["VIDEO", "Por vídeo"]];
+const MODOS = [["PRESENCIAL", "Visita presencial"], ["VIDEO", "Por vídeo"]];
 
 const estilos = C => `
   .panel-docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:20px;align-items:stretch}
