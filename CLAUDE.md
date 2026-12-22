@@ -22,7 +22,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 | IA | Anthropic API · modelo `claude-sonnet-4-6` |
 | Proxy API | `pages/api/claude.js` (Next.js serverless) |
 | Repositorio | `github.com/poool1717/peritia` (rama `main` = producción, rama `test` = entorno paralelo) |
-| Tests | `vitest` · `npm test` (791 tests) |
+| Tests | `vitest` · `npm test` (803 tests) |
 | CI | GitHub Actions · `.github/workflows/ci.yml` |
 
 ---
@@ -32,7 +32,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 ```
 peritia/
 ├── components/
-│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5095 líneas, solo interfaz)
+│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (4989 líneas, solo interfaz)
 │   └── Admin.jsx            ← panel de administración (762 líneas; solo cuentas en public.admins)
 ├── lib/
 │   ├── dominio/
@@ -44,6 +44,8 @@ peritia/
 │   │   ├── textosInforme.js ← textos del informe: errores de IA, Markdown, textos automáticos, formatos
 │   │   ├── anexosInforme.js ← cómo sale cada documento anexo (imagen, PDF citado o no disponible)
 │   │   ├── panelInicio.js   ← Inicio: estado, siguiente paso, búsqueda y orden de los expedientes
+│   │   ├── pasosInforme.js  ← los 7 pasos del editor, su estado y la revisión final antes de descargar
+│   │   ├── tamanoLetra.js   ← tamaño de letra elegido por el perito (se recuerda en el navegador)
 │   │   ├── origenDatos.js   ← página y frase del PDF de cada dato leído por la IA, y si coinciden
 │   │   ├── fotosVisita.js   ← cola de fotos de la visita: ninguna se pierde si falla la subida
 │   │   ├── catastro.js      ← lectura de las respuestas del Catastro y validación de la referencia
@@ -59,7 +61,7 @@ peritia/
 │   ├── domain/              ← modelo de dominio y 28 fichas de entidad
 │   └── TECHNICAL_DEBT.md    ← deudas DT-01…DT-24 con prioridad y estado
 ├── knowledge/               ← Knowledge Library: ontología, taxonomía, plantillas, fichas
-├── tests/                   ← 791 tests con vitest, incluido un caso real cerrado
+├── tests/                   ← 803 tests con vitest, incluido un caso real cerrado
 ├── .github/workflows/ci.yml ← CI: tests + balance de llaves + build en cada push y PR
 ├── vitest.config.mjs
 ├── pages/

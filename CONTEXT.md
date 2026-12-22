@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 34, **los importes con punto de miles y sin decimales se leen bien**: «25.000» son 25.000 €, no 25 €. Corregido a petición expresa de Pol. Cambia la lectura de importes, no las fórmulas ni el baremo. 791 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 35, **nuevo encargo, editor por pasos, pantalla de exportar y tamaño de letra** (fases B, C y D del rediseño aprobado por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 803 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 34, **los importes con punto de miles y sin decimales se leen bien**: «25.000» son 25.000 €, no 25 €. Corregido a petición expresa de Pol. Cambia la lectura de importes, no las fórmulas ni el baremo. 791 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 33, **partidas en tarjetas en el móvil, fotos desde la visita y origen de cada dato** (las tres mejoras aprobadas por Pol). Sin cambios en cálculo, baremo, coberturas ni Supabase. 788 tests. Rama `claude/project-thread-rfd9za`, PR hacia `test`)
 
@@ -45,6 +47,14 @@
 
 ## Estado actual
 
+### Sesión 35 — nuevo encargo, editor por pasos, exportar y tamaño de letra (fases B, C y D)
+- **Nuevo encargo:** dos zonas grandes para encargo y póliza, avance real de la lectura (encargo, póliza, datos) y pantalla «Esto es lo que he encontrado. ¿Está bien?», con los campos leídos por la IA en azul y un aviso de lo que falta o conviene comprobar. También se puede «Rellenar sin documentos».
+- **Redactar:** 7 pasos con círculos y estado en palabras; sustituyen al menú lateral y a la franja de accesos. Ayuda «¿Qué tengo que hacer aquí?» en cada paso (se puede plegar y se recuerda). Botones grandes «Anterior», «Guardar ahora» y «Siguiente: …».
+- **Exportar:** pantalla propia en lugar del panel de pendientes y la ventana de exportar. Mantiene P-29: los dos errores que impiden exportar desactivan las descargas; lo demás avisa.
+- **Tamaño de letra:** tres tamaños, en Inicio y al pie del editor; se recuerda en ese navegador.
+- **No se ha hecho de la maqueta:** marcar cada partida como «Correcta/Revisar» según si la depreciación es «alta». Exigiría fijar un criterio profesional que no existe.
+- **Comprobado** con datos e IA simulados entre 320 y 1920 px, con los tres tamaños de letra repartidos entre los anchos. Falta un teléfono real, la IA real y guardar el PDF desde el diálogo de imprimir.
+
 ### Sesión 33 — partidas en móvil, fotos desde la visita y origen de cada dato
 - **Partidas en tarjetas (móvil, hasta 767 px):** la tabla de la Sección 3 se sustituye por tarjetas con «Editar partida». Usan las mismas funciones y el mismo `calcPartida` que la tabla. En tableta y ordenador, la tabla sigue igual.
 - **Fotos desde la visita:** en Inicio y en el editor (móvil), botón «Fotos»; en Anexos, «Hacer foto» abre la cámara. La foto se reduce a 2400 px de lado mayor y entra en el reportaje con pies rápidos (el pie se imprime). Si falla la subida, queda a la vista con «Reintentar»; lo que termina de subir con el expediente cerrado entra solo al volver. **Límite:** las fotos pendientes viven en memoria; si se cierra la página se pierden (avisa antes). Regla en `lib/dominio/fotosVisita.js`. Mismo bucket y mismo mecanismo de subida.
@@ -57,7 +67,7 @@
 - **Sin menú lateral en Inicio:** Admin y Salir pasan a la cabecera. El editor conserva el suyo.
 - El botón de cada expediente abre el editor en la pantalla que toca. Reglas en `lib/dominio/panelInicio.js`. «Sección hecha» sigue siendo la regla de siempre (más de dos datos guardados), que es aproximada.
 - **Comprobado** con datos simulados en 320, 360, 390, 768, 844, 1024, 1440 y 1920 px. Falta probarlo en un teléfono de verdad.
-- **Fases siguientes:** B (nuevo encargo), C (redactar), D (exportar y tamaño de letra).
+- **Fases siguientes:** B, C y D, hechas en la sesión 35.
 
 ### Catastro — consulta más precisa (sin cambios de cálculo)
 - Si el encargo trae referencia catastral, la consulta la usa directamente en vez de adivinar la parcela por coordenadas de la dirección.
@@ -568,6 +578,7 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Al pulsar PDF, el botón decía «Abierto en nueva pestaña» y el error pedía activar ventanas emergentes (sesión 35) | Texto antiguo: el PDF sale por la ventana de imprimir | El botón explica «elige Guardar como PDF» |
 | Un capital o una franquicia escritos «25.000» se leían como 25 € y salía un infraseguro falso (sesión 34) | `parseCap` tomaba el punto como decimal si no había coma | Los grupos de tres cifras tras punto son miles; los campos de importe enseñan lo mismo que usa el cálculo |
 | Dos subidas de anexos a la vez, o salir durante una, podían perder archivos o pisar otros cambios (sesión 33) | Al terminar, `addFiles` escribía sobre los anexos de cuando empezó | Escribe sobre los más recientes (`updLatest`); si el expediente está cerrado, entran al volver |
 | En el móvil no se veían «Pendientes» ni «Exportar» en el editor (sesión 32) | La altura fija de 50 px de la barra superior, escrita en el propio elemento, anulaba la regla de móvil | La regla de móvil usa `!important`; el consumo de API se oculta en móvil |
@@ -683,6 +694,7 @@ Datos hardcodeados:
 
 ### Corto plazo (próxima sesión)
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
+- [ ] **Prueba manual de la sesión 35** en la versión de pruebas: recorrido completo con un encargo ficticio e IA real, los tres tamaños de letra, y descargar PDF y Word desde un teléfono.
 - [ ] **Prueba manual de la sesión 33** con un encargo ficticio: hacer fotos con un teléfono real (también sin cobertura) y comprobar páginas y frases contra el PDF.
 - [ ] **Revisar expedientes de prueba creados antes de la sesión 34:** si un capital se guardó ya como 25 en vez de 25.000, no se corrige solo; hay que reescribirlo en Datos del Encargo.
 - [ ] **Prueba manual del informe 27603166 en la app de test** (sesión 30): el panel de revisión debe marcar el texto de 1.1 («inspección ocular» en documental) y el aviso de los dos presupuestos con el mismo nombre; el informe ya no debe llevar el error de la API, ni «0,00 €», ni asteriscos.
