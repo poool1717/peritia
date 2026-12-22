@@ -467,7 +467,9 @@ const Inp = ({label,value,onChange,placeholder,type="text",disabled,required,hin
 
 const EuroInput = ({label,value,onChange,hint,required,disabled,origen}) => {
   const [focused,setFocused] = useState(false);
-  const display = focused?(value||""):(+value>0?fmt(+value)+" €":"");
+  // Se enseña el mismo importe que usa el cálculo.
+  const importe = parseCap(value);
+  const display = focused?(value||""):(importe>0?fmtE(importe):"");
   return (
     <div style={{marginBottom:14}}>
       {label&&<Lbl c={label} req={required}/>}
@@ -476,7 +478,7 @@ const EuroInput = ({label,value,onChange,hint,required,disabled,origen}) => {
         onBlur={()=>setFocused(false)}
         onChange={e=>onChange(e.target.value)}
         placeholder="0,00 €" disabled={disabled}
-        style={{...inpStyle(disabled),fontWeight:!focused&&+value>0?600:400}}/>
+        style={{...inpStyle(disabled),fontWeight:!focused&&importe>0?600:400}}/>
       {hint&&<div style={{fontSize:13,color:C.muted,marginTop:3}}>{hint}</div>}
       {origen}
     </div>

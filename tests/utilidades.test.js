@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fmt, parseCap, norm, findProvincia } from "../lib/dominio/calculo.js";
+import { fmt, parseCap, calcIndemnizacion, norm, findProvincia } from "../lib/dominio/calculo.js";
 
 // fmtE, fmtSmart y normCompania se quedaron en components/Peritia.jsx (no
 // forman parte del motor de cálculo strictamente, y Peritia.jsx ya no
@@ -80,6 +80,29 @@ describe("parseCap — interpretación de importes extraídos por IA", () => {
   // Se coge el grupo de dígitos más largo, no el primero.
   it("un número suelto delante no despista a la función", () => {
     expect(parseCap("Pág. 11: 6.000,00 euros")).toBe(6000);
+  });
+
+  // Sesión 34: «25.000» se leía como 25 € y la regla proporcional inventaba un
+  // infraseguro del 99,9 %.
+  it("punto de miles sin decimales: 25.000 → 25000", () => {
+    expect(parseCap("25.000")).toBe(25000);
+    expect(parseCap("150.000 €")).toBe(150000);
+    expect(parseCap("1.388.139 euros")).toBe(1388139);
+    expect(parseCap("Edificio: 6.000")).toBe(6000);
+  });
+  it("lo que no son miles se sigue leyendo igual", () => {
+    expect(parseCap("25.50")).toBe(25.5);
+    expect(parseCap("25.5")).toBe(25.5);
+    expect(parseCap("0.125")).toBe(0.125);
+    expect(parseCap("1234.567")).toBe(1234.567);
+    expect(parseCap(245.125)).toBe(245.125); // número ya calculado, no texto
+  });
+  it("un capital «25.000» da la misma indemnización que «25000»", () => {
+    const s3 = { partidas: [{ uds: 1, p: 5000, garantia: "contenido" }], reglaContenido: true };
+    const con = cap => calcIndemnizacion({ capitalContenido: cap, franquicia: "150" }, { vPreexContenido: "50.000" }, s3);
+    expect(con("25.000")).toBe(2350); // 5.000 € × 25.000/50.000 − 150 €
+    expect(con("25000")).toBe(2350);
+    expect(con("25.000,00")).toBe(2350);
   });
 
   it("un texto sin cifras sigue dando 0", () => {
