@@ -1,7 +1,9 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 44, **los avisos de lectura de documentos dicen «PeritIA está leyendo…»** en vez de «La IA está leyendo…», a petición de Pol. Solo textos de pantalla. 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+**Última actualización:** 22 diciembre 2026 (sesión 45, **mejoras tras el primer caso real de un perito**: la póliza se lee en dos partes, revisión por apartados, oficios en dos tablas. **Cambia el cálculo**: con valor de nuevo contratado la depreciación no se descuenta salvo que supere el límite de la póliza (regla elegida por Pol). Sin cambios en baremo ni Supabase. 982 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+
+**Anterior:** 22 diciembre 2026 (sesión 44, **los avisos de lectura de documentos dicen «PeritIA está leyendo…»** en vez de «La IA está leyendo…», a petición de Pol. Solo textos de pantalla. 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 43, **generar, revisar y ampliar el informe en una sola pantalla**: entregas 2, 3 y 4 de la metodología, a petición de Pol. Sin cambios en cálculo, baremo, coberturas ni Supabase (lo nuevo va dentro del JSON de `encargo` y `s3`). 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
@@ -64,6 +66,15 @@
 ---
 
 ## Estado actual
+
+### Sesión 45 — mejoras tras un caso real
+- ✅ **Póliza en dos peticiones a la vez** (`lib/dominio/lecturaPoliza.js`): datos en JSON y texto literal de la garantía afectada con marcas. Antes copiaba siete garantías, pasaba de 60 s y se perdía todo sin aviso. `maxDuration` del proxy: 120 s. Se paga dos veces la lectura del PDF.
+- ✅ **Datos del inmueble desde la póliza**: tipo de riesgo, construcción (clave de la lista del baremo), superficie, año, estado y calidad. Construcción y estado salen siempre en ámbar. Al rellenarse el tipo de construcción, la regla proporcional se activa sola si hay infraseguro (la regla ya existía).
+- ✅ **Valor de nuevo** (`encargo.valorNuevo`, copiado a `s3.valorNuevo`): por bloques, con límite y cláusula. `conValorNuevo` en `calculo.js`. Los expedientes sin ese dato calculan como antes; no alcanza a los bienes de un perjudicado. La cláusula se añade detrás de la garantía en la Sección 4.
+- ✅ **Revisión por apartados** (pestañas con su estado) y en cajas blancas; hasta 1.720 px de ancho.
+- ✅ **«Oficios» en vez de «partidas»** en los textos visibles (en los datos se sigue llamando `partidas`), en dos tablas y con orden cambiable; fotos también (`lib/dominio/orden.js`).
+- ✅ Pegado desde PDF (`lib/dominio/pegado.js`), «Correcto», «Visita presencial», «Añadir información adicional», sin «Guardar ahora» (la cabecera dice siempre «Guardando…», «Guardado» o «Sin guardar»), firma desde «Mi perfil».
+- Sin probar con la IA real ni con una póliza real.
 
 ### Sesión 43 — generar, revisar y ampliar (entregas 2, 3 y 4 de 4)
 - ✅ **Generar informe.** Desde el panel, un botón lee los PDF, consulta Catastro y tiempo, redacta causas y daños con las notas, prepara las partidas (factura; si no, presupuesto; si no, baremo) y monta los textos. Lo que falla se explica y se reintenta. Los precios del baremo y los importes los pone la aplicación, nunca la IA. Si no hay datos, el texto queda vacío y en rojo.
@@ -652,6 +663,9 @@ La sesión 15 cierra el punto 5 que quedó pendiente de la sesión 14: reorganiz
 
 | Problema | Causa | Solución |
 |---|---|---|
+| Con póliza, el inmueble y los capitales quedaban vacíos y sin aviso (sesión 45) | La lectura pasaba de los 60 s del servidor; el corte no llegaba en JSON y se tomaba por una póliza sin datos | Dos peticiones más cortas, 120 s de margen y aviso claro de los cortes 413 y 504 |
+| Un PDF de más de unos 3 MB no llega a la IA (sesión 45) | Vercel rechaza peticiones de más de 4,5 MB, aunque la app admite 14 MB | La app lo dice. Leer PDF mayores exige pasar por el almacenamiento: pendiente de permiso |
+| Al pegar de un PDF, las frases salían cortadas (sesión 45) | El PDF copia cada renglón como una línea | `unirLineas` al pegar |
 | Los presupuestos de Anexos no salían en la vista previa, aunque sí en Word y PDF (sesión 42) | La vista previa solo miraba las facturas | Se listan también presupuestos y otros documentos |
 | Un trozo de clave de Anthropic estaba escrito en `RESUMEN_PERITIA.md` | Se copió la clave al documentar la infraestructura | Sustituido por el nombre de la variable `ANTHROPIC_API_KEY`. El texto sigue en el historial de git; la rotación de la clave la decide Pol |
 | Una estación sin medidor de viento daba «0 km/h» y «No supera umbral» (sesión 40) | La falta de dato se convertía en 0 | Sin dato es «Sin datos»; se busca otra estación que lo mida |
@@ -785,6 +799,8 @@ Datos hardcodeados:
 - [ ] Ejecutar `20261222150000_parte_perito.sql` en el Supabase de test (lo hace Pol; se puede repetir). En producción hace falta otro permiso, antes de llevar esta versión a `main`.
 
 ### Corto plazo (próxima sesión)
+- Probar la lectura de pólizas con la IA real y pólizas anonimizadas (hogar, comunidad, empresa).
+- Permiso de Pol para leer PDF de más de 3 MB a través del almacenamiento.
 - [ ] **Prueba manual de Inicio en un móvil real** (sesión 32), y exportar un informe desde él.
 - [ ] **Catastro:** datos y mapa comprobados por Pol con el servicio real desde una página de prueba; falta probar el botón de la app con una dirección pública, con y sin referencia.
 - [ ] **AEMET:** Pol pide la clave gratuita en opendata.aemet.es y la pone en Vercel como `AEMET_API_KEY` (*Preview*); después, probar con datos reales.

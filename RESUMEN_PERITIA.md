@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 5492 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (780 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 5461 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (780 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -64,12 +64,12 @@ App (Root) — auth state (user, token)
 
 ---
 
-## Llamadas a la IA (11 en total)
+## Llamadas a la IA (12 en total)
 
 | # | Dónde | Qué hace | max_tokens |
 |---|---|---|---|
 | 1 | UploadEncargo | Extrae 24 campos del encargo PDF | 4000 |
-| 2 | UploadEncargo | Extrae capitales, umbrales y coberturas de la póliza PDF (incluye texto de cobertura de las 7 garantías: INCEN/DAGUA/RGEXT/ROBO/DELEC/RCEXP/RCLOC) y, como en la llamada 1, la página y la frase de cada dato (`origenes`) | 8500 |
+| 2 | `leerPolizaPDF` | Extrae de la póliza capitales, umbrales, datos del inmueble y valor de nuevo, con la página y la frase de cada dato (`origenes`) | 4000 |
 | 3 | Sec1 (Instant Payment) | Mejora el texto documental | 1500 |
 | 4 | Sec2 | Mejora texto de causas y circunstancias | 1500 |
 | 5 | Sec2 | Redacta párrafo pericial meteorológico desde datos XEMA | 1500 |
@@ -79,10 +79,11 @@ App (Root) — auth state (user, token)
 | 9 | Sec1 (`getRiesgoIA`) | Deduce tipo de riesgo/vivienda desde el encargo | 1500 |
 | 10 | Generar informe (`peticionCausas`) | Redacta las causas con el encargo y las notas; «SIN DATOS» si no consta nada | 1500 |
 | 11 | Generar informe (`peticionDanos`) | Describe los daños con el encargo y las notas; ídem | 1500 |
+| 12 | `leerPolizaPDF` (`poliza_garantia`) | A la vez que la 2: copia literal de la garantía afectada y de las cláusulas de valor de nuevo | 4000 |
 
 > **Generar informe (sesión 43)** encadena las llamadas 5, 7, 8, 10 y 11. Las peticiones 5, 7 y 8 son las mismas que lanza el paso a paso (`lib/dominio/generarInforme.js`).
 
-> **Coste registrado (sesión 22):** cada llamada envía una etiqueta de sección (`encargo`, `poliza`, `sec1_riesgo`, `sec1_texto`, `sec2_meteo`, `sec2_texto`, `sec3_texto`, `sec3_baremo`, `sec3_facturas`) y el proxy guarda tokens y coste en `public.uso_ia`. El proxy solo atiende a usuarios con sesión iniciada y no bloqueados.
+> **Coste registrado (sesión 22):** cada llamada envía una etiqueta de sección (`encargo`, `poliza`, `poliza_garantia`, `sec1_riesgo`, `sec1_texto`, `sec2_meteo`, `sec2_texto`, `sec3_texto`, `sec3_baremo`, `sec3_facturas`) y el proxy guarda tokens y coste en `public.uso_ia`. El proxy solo atiende a usuarios con sesión iniciada y no bloqueados.
 
 > **Reglas de redacción (sesión 30, DT-30).** Las llamadas 3, 4, 5 y 6 añaden `reglasRedaccionIA` (`lib/dominio/textosInforme.js`): modalidad de la intervención, no inventar actuaciones ni documentos, forma impersonal sin nombrar al perito, dirección literal y texto plano sin Markdown. Si la IA falla, el texto existente se conserva y se avisa en pantalla.
 
@@ -140,6 +141,8 @@ Subtotal = Σ V.Real (solo items con cobertura = Sí)
 > Columna "Valor propuesto" eliminada (era idéntica a V.Real). Columna "Garantía" eliminada de la tabla: cada partida se edita ya dentro de su tabla (Continente o Contenido), que determina el valor de `garantia` internamente.
 
 **Checkbox de IVA por partida (columna nueva, a la izquierda de %IVA):** desmarcado por defecto. Al marcarlo aplica 21% (editable con desplegable 10%/21%); al desmarcarlo, IVA = 0%. En modo Presupuesto la columna de IVA no se muestra (como antes).
+
+**Valor de nuevo (sesión 45):** si la póliza lo tiene contratado para el bloque, la depreciación marcada no se descuenta, salvo que supere el límite que fija la póliza; entonces se descuenta entera. Sin límite, nunca. No se aplica a bienes de un perjudicado ni a expedientes sin `s3.valorNuevo`. Ver `conValorNuevo` en `lib/dominio/calculo.js`.
 
 **Checkbox de depreciación por partida:** desmarcado por defecto, incluso en las partidas generadas por IA. Al marcarlo aparece el campo %Depr para que el perito escriba el porcentaje manualmente. La IA nunca marca este checkbox ni escribe un %.
 

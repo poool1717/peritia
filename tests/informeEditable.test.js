@@ -81,7 +81,7 @@ describe("partidas", () => {
     expect(estado(P)).toBe("revisar");
     expect(estado({ ...P, uds: 3 })).toBe("editado");
     expect(estado({ ...P, p: 0 })).toBe("falta");
-    expect(lineasPartidas({ s3: { partidas: [P] } })[0]).toMatchObject({ estado: "ok", origen: "Añadida por ti", importe: 20 });
+    expect(lineasPartidas({ s3: { partidas: [P] } })[0]).toMatchObject({ estado: "ok", origen: "Añadido por ti", importe: 20 });
   });
   it("darla por buena la protege", () => {
     const c = { encargo: {}, s3: conTabla([P]) }, [l] = lineasPartidas(c);
@@ -102,7 +102,7 @@ describe("estado del informe", () => {
   it("primero lo que falta, luego lo que hay que revisar; las partidas, agrupadas", () => {
     const e = estadoInforme([{ id: "a", etiqueta: "A", sec: 2, estado: "revisar" }, { id: "b", etiqueta: "B", sec: 4, estado: "falta" }, { id: "c", sec: 0, estado: "ok" }, { id: "d", sec: 0, estado: "opcional" }],
       [{ id: "p1", estado: "revisar", partida: {} }, { id: "p2", estado: "revisar", partida: {} }], [{ id: "z", etiqueta: "Z", falta: true }]);
-    expect(e.pendientes.map(p => [p.etiqueta, p.estado])).toEqual([["B", "falta"], ["Z", "falta"], ["A", "revisar"], ["2 partidas", "revisar"]]);
+    expect(e.pendientes.map(p => [p.etiqueta, p.estado])).toEqual([["B", "falta"], ["Z", "falta"], ["A", "revisar"], ["2 oficios", "revisar"]]);
     expect(e).toMatchObject({ falta: 2, revisar: 2, correctos: 1 });
   });
   it("sin partidas, falta la valoración", () => expect(estadoInforme([], []).falta).toBe(1));
