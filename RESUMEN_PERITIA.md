@@ -1,6 +1,6 @@
 # PERIT.IA — Resumen del Proyecto
 
-**Archivo principal:** `components/Peritia.jsx` · 5095 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
+**Archivo principal:** `components/Peritia.jsx` · 4989 líneas · React 18 · panel de administración aparte en `components/Admin.jsx` (762 líneas)
 **Versión desplegada:** Next.js 14 en Vercel · https://peritia-git-main-pol-myprojects.vercel.app
 
 ---
@@ -8,14 +8,14 @@
 ## Arquitectura
 
 ```
-App (Root) — auth state (user, token, sidebarOpen)
+App (Root) — auth state (user, token)
 ├── LoginScreen            — Registro / inicio de sesión (Supabase Auth)
 ├── Dashboard              — Inicio: continuar, búsqueda y tarjetas (reglas en lib/dominio/panelInicio.js)
 ├── UploadEncargo          — Subida PDF encargo + póliza + extracción IA
 ├── AdminPanel (Admin.jsx) — Panel de administración (solo cuentas en public.admins)
 └── ReportEditor           — Editor principal
-    ├── TopBar             — Info encargo + toggle sidebar + tokens + Exportar
-    ├── Sidebar            — Navegación colapsable (toggle ‹/›)
+    ├── Cabecera           — Inicio + asegurado y referencia + Guardado + Exportar (con nº de pendientes)
+    ├── Pasos (.pasos)     — 7 pasos con su estado (lib/dominio/pasosInforme.js)
     ├── [Sec 0]            — Datos del Encargo (editable)
     ├── [Informe]          — Preview live del informe completo (con Anexos)
     ├── [Sec 1]            — Verificación del riesgo y póliza
@@ -49,7 +49,7 @@ App (Root) — auth state (user, token, sidebarOpen)
 
 ## Componentes base
 
-`Spin` · `Inp` · `EuroInput` · `Sel` · `Txt` · `AutoTextarea` · `Btn` · `Card` · `SecTitle` · `SectionLabel` · `InfoRow` · `VoiceBox` · `NavBottom` · `Logo` · `DropZone` · `ExportModal` · `LoginScreen` · `SecEncargo` · `MeteoTabla` · `ZoneLabel` · `ContextBar` · `ResultTable` · `AutoBadge` · `Formula` · `TestBadge`
+`Spin` · `Inp` · `EuroInput` · `Sel` · `Txt` · `AutoTextarea` · `Btn` · `Card` · `SecTitle` · `SectionLabel` · `InfoRow` · `VoiceBox` · `NavBottom` · `Logo` · `DropZone` · `PantallaExportar` · `TamanoLetra` · `AvisoCaja` · `LoginScreen` · `SecEncargo` · `MeteoTabla` · `ZoneLabel` · `ContextBar` · `ResultTable` · `AutoBadge` · `Formula` · `TestBadge`
 
 > **`TestBadge`** (sesión 22) — aviso fijo "ENTORNO DE PRUEBAS" en las 4 pantallas de la app. Se muestra solo cuando `SB_URL` no coincide con la de producción (`ES_TEST`), así que no depende de acordarse de activar ni desactivar nada a mano.
 
@@ -220,7 +220,7 @@ Propuesta de indemnización (sec4IndemnAuto):
 
 ## Exportación de documentos
 
-**Modal "Exportar"** — accesible desde TopBar. DNI del perito se guarda en el perfil.
+**Pantalla «Último paso: revisa y descarga»** (`PantallaExportar`) — desde el botón Exportar o al final del paso Informe. Una fila por paso con lo que falta, datos de firma (se guardan en el perfil), PDF aparte y dos descargas. Los errores P-29 desactivan las descargas; lo demás solo avisa.
 
 | Formato | Tecnología | Notas |
 |---|---|---|
@@ -281,12 +281,11 @@ Funciones: `is_admin()`, `mi_cuenta()` (→ `{es_admin, bloqueado}`, la usan la 
 
 ## UX y navegación
 
-- **Sidebar global** — estado `sidebarOpen` al nivel App, solo lo usa el Editor (Inicio no tiene menú lateral). En desktop empuja el contenido (ancho fijo); en <1024px es un overlay `position:fixed` con backdrop semitransparente que lo cierra al hacer clic fuera (clases `.app-sidebar`/`.sb-open`/`.sidebar-backdrop`), con su propio botón de cierre dentro del panel.
-- **Editor a pantalla completa** — el contenedor del editor (`.editor-shell`) mide exactamente el alto de la ventana (`100vh`/`100dvh`, `overflow:hidden`), así que el único elemento que hace scroll es el panel de contenido: la barra lateral de secciones y la cabecera quedan fijas. Al cambiar de sección ese panel vuelve al principio automáticamente.
-- **Rail de navegación del editor** — folios numerados (`00`–`06`, `IBM Plex Mono`) con subtítulo en vez de iconos; check verde sobre el número cuando la sección está completa.
+- **Pasos del editor** — sustituyen al menú lateral y a la franja de accesos (sesión 35). Estados: Listo, A medias, Pendiente, Opcional, Revisar. Salen de las mismas funciones que el estado de cada bloque.
+- **Tamaño de letra** — normal, grande y muy grande. Amplía la página con `html{zoom:var(--letra)}`; las alturas de pantalla se dividen entre `--letra`. Se guarda en el navegador (`peritia_letra`), no en Supabase. No afecta al PDF ni al Word.
+- **Editor a pantalla completa** — el contenedor del editor (`.editor-shell`) mide exactamente el alto de la ventana (`100vh`/`100dvh`, `overflow:hidden`), así que el único elemento que hace scroll es el panel de contenido: la cabecera y los pasos quedan fijos. Al cambiar de sección ese panel vuelve al principio automáticamente.
 - **Sistema de 3 zonas** — las 6 secciones del editor (Sec0-4 + Anexos) se organizan en Contexto (`ContextBar`) · Tu trabajo (`ZoneLabel`) · Resultado (`ResultTable`). Cambios notables por sección: en Sec1, Catastro y Tipo de Arquitectura viven en una sola tarjeta "Superficie y Arquitectura", y Continente/Contenido se resumen en una tabla de 2 filas en vez de dos cajas de color; en Sec3, "Parámetros de Garantía" se pliega tras la tira de contexto (enlace "Editar parámetros"), el modo de valoración y su acción (Generar tabla, o Perceptor+Facturas) viven en una sola tarjeta "Cómo se valora", y "¿Hay perjudicados?" se pliega a una línea cuando no hay ninguno.
 - **Sec 0 "Datos del Encargo"** — primera sección del editor, todos los campos extraídos son editables.
-- **Tick verde en sidebar** — S1: superficieConstruida o textoInstant · S2: textoAI/textoRaw · S3: partidas o pLibres · S4: aiText · Anexos: cualquier archivo.
 - **Botón "Aplicar al informe"** — S1, S2 y S3 sincronizan texto IA con el preview.
 - **Informe live** — usa `getPartidas(s3)` para mostrar tabla según modo activo, con estilo "ledger" (cabecera oscura, zebra striping, importes en `IBM Plex Mono`).
 - **Dashboard — vista de tarjetas** (por defecto, única en móvil) y **vista de tabla** (botón «Ver como tabla»), con búsqueda única, estados y panel «Más filtros». Tabla con 9 columnas filtrables/ordenables sobre los expedientes ya cargados (filtrado en memoria).
@@ -298,7 +297,7 @@ Funciones: `is_admin()`, `mi_cuenta()` (→ `{es_admin, bloqueado}`, la usan la 
 
 | Módulo | Estado |
 |---|---|
-| Dashboard + sidebar toggle global | ✅ |
+| Inicio + editor por pasos | ✅ |
 | Extracción IA encargo + póliza (24 campos) | ✅ |
 | Sec 0 — Datos del Encargo (editable) | ✅ |
 | Sec 1 — Riesgo + auto-fill póliza + arquitectura 3 niveles | ✅ |
