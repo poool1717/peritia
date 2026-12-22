@@ -119,7 +119,7 @@ export default function PanelDocumentos({ panel, onPanel, onLeer, onSinPoliza, o
     <>
       <style>{estilos(C)}</style>
       <h1 style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.2 }}>Reúne los documentos</h1>
-      <p style={{ color: C.muted, fontSize: 17, margin: "6px 0 22px", lineHeight: 1.5 }}>Añade lo que tengas. Con el encargo y la póliza ya puedes empezar; lo demás lo puedes añadir ahora o más tarde.</p>
+      <p style={{ color: C.muted, fontSize: 17, margin: "6px 0 22px", lineHeight: 1.5 }}>Añade lo que tengas. Con el encargo y la póliza ya se puede generar el informe; lo demás lo puedes añadir ahora o más tarde.</p>
       {avisoLectura}
       {aviso && <div className="aviso-caja" role="alert" style={{ background: C.orangeBg, border: "1px solid #FDE68A", color: C.orange }}>
         <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 2 }} /><div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{aviso}</div>
@@ -130,12 +130,12 @@ export default function PanelDocumentos({ panel, onPanel, onLeer, onSinPoliza, o
       </div>
       <div className="panel-pie">
         <div className="estado" role="status">
-          <b style={{ color: listo ? C.green : C.red }}>{listo ? "Listo para empezar" : `Falta: ${nombres(obligatorios)}`}</b>
+          <b style={{ color: listo ? C.green : C.red }}>{listo ? "Listo para generar el informe" : `Falta: ${nombres(obligatorios)}`}</b>
           {listo && opcionales.length > 0 && <div style={{ color: C.muted }}>Sin añadir: {nombres(opcionales)}.</div>}
         </div>
         <div className="acciones">
           {!listo && panel.encargo.length > 0 && <button type="button" className="btn-g n" onClick={onSinPoliza}>Seguir sin póliza</button>}
-          <button type="button" className="btn-g p" style={{ minHeight: 56, fontSize: 18 }} disabled={!listo} onClick={onLeer}><Sparkles size={20} />Leer y continuar</button>
+          <button type="button" className="btn-g p" style={{ minHeight: 56, fontSize: 18 }} disabled={!listo} onClick={onLeer}><Sparkles size={20} />Generar informe</button>
         </div>
       </div>
       <div className="panel-enlaces">
