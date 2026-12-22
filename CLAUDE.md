@@ -22,7 +22,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 | IA | Anthropic API · modelo `claude-sonnet-4-6` |
 | Proxy API | `pages/api/claude.js` (Next.js serverless) |
 | Repositorio | `github.com/poool1717/peritia` (rama `main` = producción, rama `test` = entorno paralelo) |
-| Tests | `vitest` · `npm test` (803 tests) |
+| Tests | `vitest` · `npm test` (814 tests) |
 | CI | GitHub Actions · `.github/workflows/ci.yml` |
 
 ---
@@ -32,13 +32,14 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 ```
 peritia/
 ├── components/
-│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (4989 líneas, solo interfaz)
+│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5009 líneas, solo interfaz)
 │   └── Admin.jsx            ← panel de administración (762 líneas; solo cuentas en public.admins)
 ├── lib/
 │   ├── dominio/
 │   │   ├── calculo.js       ← motor de cálculo: baremo, valoración, reglas, indemnización
 │   │   ├── alertas.js       ← avisos cuando un número calculado no cuadra (infraseguro)
 │   │   ├── facturas.js      ← de dónde sale cada factura de la Sección 3 (Storage, memoria o perdida)
+│   │   ├── colaGuardado.js  ← autoguardado por expediente: ningún cambio se pierde al pasar a otro
 │   │   ├── escrituraTardia.js ← cuándo se aplica un resultado que llega tarde (mismo expediente, editor abierto)
 │   │   ├── bloquesSeccion1.js ← qué pide la Sección 1 para darla por completa (peritación vs Instant Payment)
 │   │   ├── textosInforme.js ← textos del informe: errores de IA, Markdown, textos automáticos, formatos
@@ -61,7 +62,7 @@ peritia/
 │   ├── domain/              ← modelo de dominio y 28 fichas de entidad
 │   └── TECHNICAL_DEBT.md    ← deudas DT-01…DT-24 con prioridad y estado
 ├── knowledge/               ← Knowledge Library: ontología, taxonomía, plantillas, fichas
-├── tests/                   ← 803 tests con vitest, incluido un caso real cerrado
+├── tests/                   ← 814 tests con vitest, incluido un caso real cerrado
 ├── .github/workflows/ci.yml ← CI: tests + balance de llaves + build en cada push y PR
 ├── vitest.config.mjs
 ├── pages/

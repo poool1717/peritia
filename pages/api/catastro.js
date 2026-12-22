@@ -8,7 +8,7 @@
 // Solo cubre España (ámbito del Catastro; País Vasco y Navarra tienen catastro foral propio
 // y no responden a este servicio — se devuelve el error tal cual lo indique el Catastro).
 
-import { normalizarRC, parsearRCCOOR, parsearCPMRC, parsearDNPRC } from '../../lib/dominio/catastro.js';
+import { normalizarRC, parsearRCCOOR, parsearCPMRC, parsearDNPRC, avisoSinDatos } from '../../lib/dominio/catastro.js';
 
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } }, maxDuration: 30 };
 
@@ -55,7 +55,7 @@ const geocodificar = async (q) => {
 const consultaRCCOOR = async (lat, lng) => {
   const url = `${CATASTRO_BASE}/ovcservweb/OVCSWLocalizacionRC/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${lng}&Coordenada_Y=${lat}`;
   const xml = await fetchText(url).catch(() => '');
-  if (!xml) return { ok: false, error: 'No se pudo contactar con el servicio de coordenadas del Catastro.' };
+  if (!xml) return { ok: false, error: 'El Catastro no responde ahora mismo. Abre la Sede del Catastro y escribe los datos a mano.' };
   const r = parsearRCCOOR(xml);
   if (!r.ok) return { ok: false, error: r.error || 'El Catastro no encontró ninguna parcela en esas coordenadas (fuera de ámbito o dirección imprecisa).' };
   return r;
@@ -72,7 +72,7 @@ const consultaCPMRC = async (rc) => {
 const consultaDNPRC = async (rc) => {
   const url = `${CATASTRO_BASE}/ovcservweb/OVCSWLocalizacionRC/OVCCallejero.asmx/Consulta_DNPRC?Provincia=&Municipio=&RC=${encodeURIComponent(rc)}`;
   const xml = await fetchText(url).catch(() => '');
-  if (!xml) return { ok: false };
+  if (!xml) return { ok: false, sinRespuesta: true };
   return parsearDNPRC(xml);
 };
 
@@ -126,11 +126,16 @@ export default async function handler(req, res) {
       rc = rccoor.refCatastral;
     }
 
-    const datos = await consultaDNPRC(rc).catch(() => ({ ok: false }));
+    const datos = await consultaDNPRC(rc).catch(() => ({ ok: false, sinRespuesta: true }));
     const imagen = punto ? await capturaWMS(punto.lat, punto.lng) : null;
+
+    const aviso = avisoSinDatos(datos);
+    // Con la referencia del encargo y sin datos no se ha obtenido nada: no es un éxito.
+    if (aviso && rcDada) return res.status(200).json({ ok: false, error: aviso, imagen: imagen || null });
 
     return res.status(200).json({
       ok: true,
+      aviso,
       refCatastral: rc,
       origenReferencia: rcDada ? 'encargo' : 'direccion',
       varias: !!datos.varias,
