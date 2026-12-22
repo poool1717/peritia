@@ -22,7 +22,7 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 | IA | Anthropic API · modelo `claude-sonnet-4-6` |
 | Proxy API | `pages/api/claude.js` (Next.js serverless) |
 | Repositorio | `github.com/poool1717/peritia` (rama `main` = producción, rama `test` = entorno paralelo) |
-| Tests | `vitest` · `npm test` (840 tests) |
+| Tests | `vitest` · `npm test` (847 tests) |
 | CI | GitHub Actions · `.github/workflows/ci.yml` |
 
 ---
@@ -32,8 +32,8 @@ SaaS de generación automática de informes periciales de seguros con IA. El per
 ```
 peritia/
 ├── components/
-│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5255 líneas, solo interfaz)
-│   └── Admin.jsx            ← panel de administración (762 líneas; solo cuentas en public.admins)
+│   ├── Peritia.jsx          ← COMPONENTE PRINCIPAL (5317 líneas, solo interfaz)
+│   └── Admin.jsx            ← panel de administración (780 líneas; solo cuentas en public.admins)
 ├── lib/
 │   ├── dominio/
 │   │   ├── calculo.js       ← motor de cálculo: baremo, valoración, reglas, indemnización
@@ -48,6 +48,7 @@ peritia/
 │   │   ├── pasosInforme.js  ← los 7 pasos del editor, su estado y la revisión final antes de descargar
 │   │   ├── rutas.js         ← dirección de cada pantalla: «Atrás» y recargar
 │   │   ├── firmaPerito.js   ← logo y firma del perito: validación, tamaño en el informe y guardado
+│   │   ├── gabinete.js      ← nombre y dirección del gabinete en el informe
 │   │   ├── guiaInicio.js    ← guía de primer uso y avisos de «Mi perfil»
 │   │   ├── origenDatos.js   ← página y frase del PDF de cada dato leído por la IA, y si coinciden
 │   │   ├── fotosVisita.js   ← cola de fotos de la visita: ninguna se pierde si falla la subida
@@ -64,7 +65,7 @@ peritia/
 │   ├── domain/              ← modelo de dominio y 28 fichas de entidad
 │   └── TECHNICAL_DEBT.md    ← deudas DT-01…DT-24 con prioridad y estado
 ├── knowledge/               ← Knowledge Library: ontología, taxonomía, plantillas, fichas
-├── tests/                   ← 840 tests con vitest, incluido un caso real cerrado
+├── tests/                   ← 847 tests con vitest, incluido un caso real cerrado
 ├── .github/workflows/ci.yml ← CI: tests + balance de llaves + build en cada push y PR
 ├── vitest.config.mjs
 ├── pages/
@@ -150,7 +151,8 @@ public.informes (
 public.perfiles (
   id UUID PK → auth.users,
   email TEXT, nombre TEXT, dni TEXT, telefono TEXT,
-  firma TEXT, logo TEXT,  -- PNG en texto; migración 20261222150000 (producción: sin aplicar)
+  firma TEXT, logo TEXT,  -- PNG en texto; migración 20261222150000_parte_perito (producción: sin aplicar)
+  gabinete TEXT, gabinete_direccion TEXT,
   created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ
 )
 ```
@@ -170,6 +172,8 @@ Existe un segundo proyecto Supabase, `PeritIA-test` (`yvconlqtetxvyzxkhxib`), co
 - **Anthropic API key:** compartida con producción (decisión explícita de Pol) — las pruebas consumen créditos reales.
 - **Para pasar algo de `test` a `main`:** PR normal de `test` → `main`. Antes de fusionar, comprobar con `git log origin/main..origin/test` (y al revés) que no hay divergencia inesperada — mismo cuidado que con cualquier rama de larga duración (regla 5c).
 - **Si se necesita ampliar el esquema de test** (nueva columna, nueva tabla): aplicar la migración correspondiente en `supabase/migrations/` a los **dos** proyectos, producción y test, no solo a uno.
+
+Tabla `public.comentarios` (comentarios de los peritos: cada uno inserta y ve los suyos; el admin lee todos): misma migración `20261222150000_parte_perito.sql`.
 
 Tablas del panel de administración (`admins`, `cuentas`, `uso_ia`, `cobros`) y funciones `mi_cuenta`/`admin_*`: ver `supabase/migrations/20260930120000_admin_fase1.sql` y RESUMEN_PERITIA.md.
 
