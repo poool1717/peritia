@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Prueba del Catastro</title>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px 18px;background:#F4F1EA;color:#1B2430}#fin{font-size:22px;font-weight:700;margin:20px 0}li{margin:10px 0;overflow-wrap:anywhere}.si{color:#0F7B4D}.no{color:#C0392B}</style></head>
+<body><h1>Prueba del Catastro</h1><p>Comprueba si este navegador puede leer el Catastro directamente. No hay que pulsar nada.</p>
+<div id="fin">Probando…</div><ol id="l"></ol>
+<script>
+// Página temporal de diagnóstico: solo consulta una parcela pública, no guarda ni envía nada más.
+const O='https://ovc.catastro.meh.es',A=O+'/ovcservweb/OVCSWLocalizacionRC/',W=O+'/OVCServWeb/OVCWcfCallejero/',RC='1040501DF3814A';
+const texto=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(15000)});const t=await r.text();if(!r.ok)throw new Error('HTTP '+r.status);return t.length+' letras'};
+const pruebas=[
+ ['Referencia por coordenadas',()=>texto(A+'OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=2.1744&Coordenada_Y=41.4036')],
+ ['Datos del inmueble',()=>texto(A+'OVCCallejero.asmx/Consulta_DNPRC?Provincia=&Municipio=&RC='+RC)],
+ ['Datos del inmueble (servicio nuevo)',()=>texto(W+'COVCCallejero.svc/json/Consulta_DNPRC?RefCat='+RC)],
+ ['Mapa de la parcela',async()=>{const r=await fetch(O+'/Cartografia/WMS/ServidorWMS.aspx?service=WMS&version=1.3.0&request=GetMap&layers=Catastro&styles=&crs=EPSG:4326&bbox=41.4024,2.1732,41.4048,2.1756&width=900&height=650&format=image/png',{signal:AbortSignal.timeout(15000)});const b=await r.blob();if(!b.type.includes('image'))throw new Error(b.type||'sin imagen');return b.type+' '+b.size}]];
+Promise.all(pruebas.map(async([n,f])=>{const li=document.createElement('li');li.textContent=n+': …';l.append(li);let ok=true,m;try{m=await f()}catch(e){ok=false;m=e.message}li.textContent=n+': '+(ok?'SÍ':'NO')+' ('+m+')';li.className=ok?'si':'no';return ok}))
+.then(r=>{fin.textContent='Resultado: '+r.map(x=>x?'SÍ':'NO').join(' · ');fin.className=r.some(x=>x)?'si':'no'});
+</script></body></html>
