@@ -12,6 +12,7 @@ import { fechaDeCalendario, fechaParaCalendario } from "../lib/dominio/panelDocu
 import {
   SECCIONES_INFORME, enLista, cambiosDeLinea, enBloques, confirmar, anadirExtra, cambiarExtra, quitarExtra, partidaNueva,
 } from "../lib/dominio/informeEditable.js";
+import { porcentajeCorrectos } from "../lib/dominio/informeEditable.js";
 import { moverA, moverFoto } from "../lib/dominio/orden.js";
 import { documentosDelInforme } from "../lib/dominio/nuevosDocumentos.js";
 
@@ -20,7 +21,7 @@ const idDom = id => `linea-${String(id).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
 const estilos = C => `
   .rev{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
-  .rev .tarjeta,.rev .caja{background:${C.white};border:1px solid ${C.border};border-radius:14px}
+  .rev .tarjeta,.rev .caja{background:${C.white};border:1px solid ${C.border};border-radius:14px;box-shadow:0 1px 2px rgba(27,36,48,.06),0 4px 14px rgba(27,36,48,.06)}
   .rev .caja{padding:20px 24px;margin-bottom:18px}
   .rev .caja>h3{font-size:19px;font-weight:700;margin-bottom:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px}
   .rev h2{font-size:24px;font-weight:600;margin:0 0 14px;color:${C.ink}}
@@ -74,6 +75,10 @@ const estilos = C => `
   .rev .fotos figure{border:1px solid ${C.border};border-radius:10px;overflow:hidden;background:${C.white}}
   .rev .fotos img{width:100%;height:130px;object-fit:cover;display:block;background:${C.tag}}
   .rev .fotos figcaption{padding:4px 6px}
+  .rev .progreso{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+  .rev .anillo{--p:0;width:74px;height:74px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;background:conic-gradient(${C.accent} calc(var(--p)*1%),${C.border} 0)}
+  .rev .anillo.hecho{background:conic-gradient(${C.green} 100%,${C.green} 0)}
+  .rev .anillo span{width:56px;height:56px;border-radius:50%;background:${C.white};display:grid;place-items:center;font-weight:700;font-size:16px}
   .rev .cuenta{display:flex;gap:8px;margin-bottom:12px}
   .rev .cuenta div{flex:1;border-radius:10px;padding:8px 4px;text-align:center;font-size:14px;font-weight:700}
   .rev .cuenta b{display:block;font-size:26px;line-height:1.1}
@@ -347,6 +352,8 @@ export default function RevisarInforme({
 
         <div className="lateral">
           <div className="tarjeta t-estado"><h3>Estado del informe</h3>
+            {(pct => <div className="progreso"><div className={`anillo${pct === 100 ? " hecho" : ""}`} style={{ "--p": pct }} role="img" aria-label={`${pct} % de los datos correctos`}><span>{pct} %</span></div>
+              <div style={{ fontSize: 15, color: C.muted, lineHeight: 1.4 }}><b style={{ color: C.ink, fontSize: 17 }}>{estado.correctos} de {estado.correctos + estado.falta + estado.revisar}</b><br />datos correctos</div></div>)(porcentajeCorrectos(estado))}
             <div className="cuenta">
               <div style={colores.falta}><b>{estado.falta}</b>{estado.falta === 1 ? "falta" : "faltan"}</div>
               <div style={colores.revisar}><b>{estado.revisar}</b>revisar</div>

@@ -1,7 +1,7 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 24 diciembre 2026 (sesión 46, **colores «Blanco y grafito» y letra Inter**: solo aspecto, sin tocar cálculos ni Supabase. Antes, sesión 45, **mejoras tras el primer caso real de un perito**: la póliza se lee en dos partes, revisión por apartados, oficios en dos tablas. **Cambia el cálculo**: con valor de nuevo contratado la depreciación no se descuenta salvo que supere el límite de la póliza (regla elegida por Pol). Sin cambios en baremo ni Supabase. 982 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+**Última actualización:** 24 diciembre 2026 (sesión 47, **fichas con estado y barra de avance** en el panel de documentos y círculo de progreso en el informe, solo aspecto. Antes, sesión 46, **colores «Blanco y grafito» y letra Inter**: solo aspecto, sin tocar cálculos ni Supabase. Antes, sesión 45, **mejoras tras el primer caso real de un perito**: la póliza se lee en dos partes, revisión por apartados, oficios en dos tablas. **Cambia el cálculo**: con valor de nuevo contratado la depreciación no se descuenta salvo que supere el límite de la póliza (regla elegida por Pol). Sin cambios en baremo ni Supabase. 982 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 44, **los avisos de lectura de documentos dicen «PeritIA está leyendo…»** en vez de «La IA está leyendo…», a petición de Pol. Solo textos de pantalla. 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
@@ -66,6 +66,13 @@
 ---
 
 ## Estado actual
+
+### Sesión 47 — fichas con estado, barra de avance y círculo de progreso (solo aspecto)
+- ✅ **Panel de documentos:** fichas con sombra suave en lugar de borde discontinuo, icono en cuadro redondeado, etiqueta «Falta» (rojo) / «Listo» (verde) / «Opcional», y barra «X de 2 obligatorios» (encargo y póliza; la fecha de visita sigue siendo opcional). Lógica en `progresoObligatorios` (`lib/dominio/panelDocumentos.js`).
+- ✅ **Informe:** círculo de progreso con el porcentaje de datos correctos en «Estado del informe» (`porcentajeCorrectos`, `lib/dominio/informeEditable.js`) y sombra suave en cajas y tarjetas.
+- Sin cambios en cálculos, baremos, Supabase ni textos. 5 tests nuevos (987).
+- Ya estaban en `test` y no se tocan: iconos de cada cuadro, indicador de pasos, resumen y lista de pendientes del informe.
+- Pendiente: que Pol lo vea en `test`, en ordenador y móvil.
 
 ### Sesión 46 — «Blanco y grafito» e Inter (solo aspecto)
 - ✅ **Paleta elegida por Pol (24 dic 2026):** acento granate `#9B2226` → grafito `#2E3A48`; fondo `#F7F7F5`, bordes `#E2E4E7`, etiquetas `#EEF0F2`, tono suave `#6B7C8F`. El rojo, ámbar y verde de avisos **no cambian** (siguen siendo «falta», «revisar» y «correcto»). El asterisco de «obligatorio» pasa a rojo.

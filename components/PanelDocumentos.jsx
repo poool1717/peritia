@@ -8,7 +8,7 @@ import {
   FileText, Shield, Calendar, Camera, Mic, Receipt, Folder, Plus, X, Check, Sparkles, AlertTriangle, Loader2,
 } from "lucide-react";
 import {
-  CUADROS, anadirArchivos, quitarArchivo, tieneAlgo, faltaPara, fechaDeCalendario, fechaParaCalendario,
+  CUADROS, anadirArchivos, quitarArchivo, tieneAlgo, faltaPara, progresoObligatorios, fechaDeCalendario, fechaParaCalendario,
 } from "../lib/dominio/panelDocumentos.js";
 
 const ICONOS = { encargo: FileText, poliza: Shield, visita: Calendar, fotos: Camera, notas: Mic, facturas: Receipt, otros: Folder };
@@ -17,18 +17,25 @@ const MODOS = [["PRESENCIAL", "Visita presencial"], ["VIDEO", "Por vídeo"]];
 
 const estilos = C => `
   .panel-docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:20px;align-items:stretch}
-  .panel-docs .cuadro{border:2px dashed ${C.border};border-radius:12px;background:${C.white};padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
-  .panel-docs .cuadro.encima{border-color:${C.accent};background:${C.accentLight}}
-  .panel-docs .cuadro.lleno{border:2px solid ${C.green}}
+  .panel-docs .cuadro{border:1px solid ${C.border};border-radius:14px;background:${C.white};padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0;box-shadow:0 1px 2px rgba(27,36,48,.06),0 4px 14px rgba(27,36,48,.06)}
+  .panel-docs .cuadro.falta{border-color:rgba(192,57,43,.4)}
+  .panel-docs .cuadro.encima{border:2px dashed ${C.accent};background:${C.accentLight}}
+  .panel-docs .cuadro.lleno{border-color:${C.green}}
   .panel-docs .cab{display:flex;gap:12px;align-items:flex-start}
-  .panel-docs .ico{width:44px;height:44px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:${C.accentLight};color:${C.accent}}
-  .panel-docs .lleno .ico{background:${C.green};color:#fff}
+  .panel-docs .ico{width:46px;height:46px;border-radius:13px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:${C.accentLight};color:${C.accent}}
+  .panel-docs .lleno .ico{background:${C.greenBg};color:${C.green}}
   .panel-docs h2{font-size:18px;font-weight:700;line-height:1.25}
-  .panel-docs .marca{font-size:13px;font-weight:700;color:${C.muted}}
-  .panel-docs .marca.ob{color:${C.accent}}
+  .panel-docs .marca{display:inline-flex;align-items:center;gap:5px;margin-top:4px;padding:2px 10px;border-radius:20px;font-size:13px;font-weight:700;background:${C.tag};color:${C.muted}}
+  .panel-docs .marca.falta{background:${C.redBg};color:${C.red}}
+  .panel-docs .marca.listo{background:${C.greenBg};color:${C.green}}
+  .panel-prog{margin:0 0 18px;max-width:360px}
+  .panel-prog b{font-size:16px}
+  .panel-prog .pista{height:10px;border-radius:6px;background:${C.border};margin-top:6px;overflow:hidden}
+  .panel-prog .pista i{display:block;height:100%;border-radius:6px;background:${C.accent};transition:width .3s}
+  .panel-prog.completo .pista i{background:${C.green}}
   .panel-docs .ayuda-c{font-size:15px;color:${C.muted};line-height:1.4}
   .panel-docs ul{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:230px;overflow-y:auto}
-  .panel-docs li{display:flex;align-items:center;gap:8px;background:${C.greenBg};border-radius:8px;padding:4px 4px 4px 12px;font-size:15px}
+  .panel-docs li{display:flex;align-items:center;gap:8px;background:${C.bg};border:1px solid ${C.border};border-radius:10px;padding:4px 4px 4px 12px;font-size:15px}
   .panel-docs li .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .panel-docs li select{font-family:inherit;font-size:14px;font-weight:600;border:1px solid ${C.border};border-radius:7px;background:${C.white};min-height:40px;padding:0 4px;color:${C.ink}}
   .panel-docs li button{width:40px;height:40px;flex-shrink:0;background:none;border:none;cursor:pointer;color:${C.muted};display:flex;align-items:center;justify-content:center;border-radius:8px}
@@ -62,12 +69,12 @@ const Cuadro = ({ c, lleno, onArchivos, onQuitar, children }) => {
     onDrop: e => { e.preventDefault(); setEncima(false); onArchivos(e.dataTransfer.files); },
   } : {};
   return (
-    <section className={`cuadro${lleno ? " lleno" : ""}${encima ? " encima" : ""}`} aria-label={c.titulo} {...soltar}>
+    <section className={`cuadro${lleno ? " lleno" : ""}${!lleno && c.obligatorio ? " falta" : ""}${encima ? " encima" : ""}`} aria-label={c.titulo} {...soltar}>
       <div className="cab">
         <span className="ico">{lleno ? <Check size={24} /> : <Icono size={22} />}</span>
         <div style={{ minWidth: 0 }}>
           <h2>{c.titulo}</h2>
-          <div className={`marca${c.obligatorio ? " ob" : ""}`}>{c.obligatorio ? "Obligatorio" : "Opcional"}</div>
+          <div className={`marca${lleno ? " listo" : c.obligatorio ? " falta" : ""}`}>{lleno ? <><Check size={13} />Listo</> : c.obligatorio ? <><AlertTriangle size={13} />Falta</> : "Opcional"}</div>
         </div>
       </div>
       <p className="ayuda-c">{c.ayuda}</p>
@@ -89,7 +96,7 @@ export default function PanelDocumentos({ panel, onPanel, onLeer, onSinPoliza, o
   const visita = cambios => onPanel({ ...panel, visita: { ...panel.visita, ...cambios } });
   const obligatorios = faltaPara(panel, true), opcionales = faltaPara(panel, false);
   const nombres = l => l.map(c => c.titulo.toLowerCase()).join(", ");
-  const listo = obligatorios.length === 0;
+  const listo = obligatorios.length === 0, prog = progresoObligatorios(panel);
 
   const contenido = c => {
     if (c.id === "visita") return <>
@@ -105,7 +112,7 @@ export default function PanelDocumentos({ panel, onPanel, onLeer, onSinPoliza, o
     return <ul>
       {panel[c.id].map(({ archivo, clase }, i) => (
         <li key={`${archivo.name}-${archivo.size}-${archivo.lastModified}`}>
-          <span className="nom" title={archivo.name}>{archivo.name}</span>
+          <FileText size={16} style={{ flexShrink: 0, color: C.muted }} /><span className="nom" title={archivo.name}>{archivo.name}</span>
           {clase && <select aria-label={`Qué es ${archivo.name}`} value={clase}
             onChange={e => onPanel({ ...panel, facturas: panel.facturas.map((d, k) => k === i ? { ...d, clase: e.target.value } : d) })}>
             <option value="facturas">Factura</option><option value="presupuestos">Presupuesto</option></select>}
@@ -120,6 +127,10 @@ export default function PanelDocumentos({ panel, onPanel, onLeer, onSinPoliza, o
       <style>{estilos(C)}</style>
       <h1 style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.2 }}>Reúne los documentos</h1>
       <p style={{ color: C.muted, fontSize: 17, margin: "6px 0 22px", lineHeight: 1.5 }}>Añade lo que tengas. Con el encargo y la póliza ya se puede generar el informe; lo demás lo puedes añadir ahora o más tarde.</p>
+      <div className={`panel-prog${listo ? " completo" : ""}`} role="status">
+        <b>{prog.hechos} de {prog.total} obligatorios</b>
+        <div className="pista" aria-hidden="true"><i style={{ width: `${prog.porcentaje}%` }} /></div>
+      </div>
       {avisoLectura}
       {aviso && <div className="aviso-caja" role="alert" style={{ background: C.orangeBg, border: "1px solid #FDE68A", color: C.orange }}>
         <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 2 }} /><div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{aviso}</div>
