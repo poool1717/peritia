@@ -71,15 +71,15 @@ import { revisarInforme, erroresBloqueantes, textoSeccion2, textoSeccion3, discr
 
 // ─── PALETTE ─────────────────────────────────────────────────────────────────
 const C = {
-  bg:"#F4F1EA", white:"#FFFFFF", sidebar:"#161B22",
-  accent:"#9B2226", accentLight:"#F7E7E7", accentMid:"#C1494E",
-  ink:"#1B2430", muted:"#6B7480", border:"#E3DED3",
+  bg:"#F7F7F5", white:"#FFFFFF", sidebar:"#1F2833", barra:"#FFFFFF",
+  accent:"#2E3A48", accentLight:"#ECEFF3", accentMid:"#6B7C8F",
+  ink:"#1B2430", muted:"#6B7480", border:"#E2E4E7",
   plano:"#2C5F6B", planoLight:"#E7F0F1",
   green:"#0F7B4D", greenBg:"#E9F7F0",
   orange:"#B45309", orangeBg:"#FFFBEB",
   red:"#C0392B", redBg:"#FEF2F2",
   blue:"#1D4ED8", blueBg:"#EFF6FF",
-  tag:"#F0EDE8",
+  tag:"#EEF0F2",
 };
 
 // ─── DATA ─────────────────────────────────────────────────────────────────────
@@ -292,10 +292,11 @@ Devuelve SOLO este JSON:
 
 
 // ─── CSS ──────────────────────────────────────────────────────────────────────
-const FONT = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap";
+const FONT = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
 const css = `
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:'DM Sans',sans-serif;background:${C.bg};color:${C.ink};font-size:16px}
+  body{font-family:'Inter',sans-serif;background:${C.bg};color:${C.ink};font-size:16px}
+  td,th,input[type=number]{font-variant-numeric:tabular-nums}
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
@@ -375,29 +376,29 @@ const css = `
   }
   /* Pantalla de Inicio: textos y botones grandes, una acción clara por expediente */
   .btn-g{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:9px;
-    border:2px solid ${C.accent};background:${C.white};color:${C.accent};font:700 16px 'DM Sans',sans-serif;cursor:pointer;text-align:center}
+    border:2px solid ${C.accent};background:${C.white};color:${C.accent};font:700 16px 'Inter',sans-serif;cursor:pointer;text-align:center}
   .btn-g:hover{background:${C.accentLight}}
   .btn-g.p{background:${C.accent};color:#fff}
-  .btn-g.p:hover{background:#85191D}
+  .btn-g.p:hover{background:#1F2833}
   .btn-g.n{background:${C.tag};border-color:${C.tag};color:${C.ink}}
   .btn-g.n:hover{border-color:${C.muted}}
-  .dash-top{background:${C.sidebar};color:#fff;padding:10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .dash-top button{background:rgba(255,255,255,.12);border:none;border-radius:9px;color:#fff;min-height:44px;padding:8px 16px;
-    font:600 15px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
-  .dash-top button:hover{background:rgba(255,255,255,.22)}
+  .dash-top{background:${C.barra};color:${C.ink};border-bottom:1px solid ${C.border};padding:10px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dash-top button{background:rgba(27,36,48,.07);border:none;border-radius:9px;color:${C.ink};min-height:44px;padding:8px 16px;
+    font:600 15px 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  .dash-top button:hover{background:rgba(27,36,48,.13)}
   .dash-top .marca-inicio{background:none;padding:0;min-height:44px;text-align:left}
   .dash-top .marca-inicio:hover{background:none}
   .dash-top nav{display:flex;gap:6px;margin-left:18px}
   .dash-top nav button{background:none}
-  .dash-top nav button:hover{background:rgba(255,255,255,.14)}
-  .dash-top nav button[aria-current=page]{background:#fff;color:${C.ink}}
+  .dash-top nav button:hover{background:rgba(27,36,48,.09)}
+  .dash-top nav button[aria-current=page]{background:${C.accent};color:#fff}
   /* Menú de abajo, solo en móvil: siempre a mano del pulgar. */
   .barra-movil{display:none}
   /* Anterior y Siguiente se quedan a la vista al pie, por larga que sea la sección. */
   .nav-bottom{position:sticky;bottom:0;z-index:20;background:${C.bg};padding:12px 0;margin-top:32px;margin-bottom:24px;border-top:1px solid ${C.border};
     display:flex;justify-content:space-between;align-items:center;gap:10px}
   .nav-bottom-main{display:flex;gap:10px}
-  .dash-mail{font-size:14px;color:rgba(255,255,255,.75);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .dash-mail{font-size:14px;color:${C.muted};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .dash-main{max-width:1180px;width:100%;margin:0 auto;padding:28px 24px 80px}
   .dash-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
   .dash-hero{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:26px}
@@ -410,14 +411,14 @@ const css = `
   .partida-card input:not([type=checkbox]),.partida-card select{width:100%;min-height:44px;padding:8px 10px;margin-top:4px;border:1px solid ${C.border};border-radius:7px;background:${C.white};font-size:16px}
   .partida-card label.casilla{display:flex;align-items:center;gap:10px;min-height:44px;color:${C.ink};font-size:16px}
   .partida-card input[type=checkbox]{width:22px;height:22px;flex-shrink:0}
-  .pie-chip{min-height:40px;padding:6px 12px;border-radius:20px;border:1px solid ${C.border};background:${C.white};color:${C.ink};font:600 14px 'DM Sans',sans-serif;cursor:pointer}
+  .pie-chip{min-height:40px;padding:6px 12px;border-radius:20px;border:1px solid ${C.border};background:${C.white};color:${C.ink};font:600 14px 'Inter',sans-serif;cursor:pointer}
   .pie-chip[aria-pressed=true]{background:${C.ink};border-color:${C.ink};color:#fff}
-  .origen{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:2px 0;border:none;background:none;color:${C.plano};font:600 13.5px 'DM Sans',sans-serif;text-align:left;cursor:pointer}
+  .origen{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:2px 0;border:none;background:none;color:${C.plano};font:600 13.5px 'Inter',sans-serif;text-align:left;cursor:pointer}
   .dash-filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
   .dash-buscar{flex:1 1 280px;min-width:0;position:relative}
   .dash-buscar input{width:100%;min-height:48px;padding:10px 14px 10px 44px;border:1.5px solid ${C.muted};border-radius:9px;font-size:16px;background:${C.white}}
   .dash-chip{min-height:44px;padding:8px 16px;border-radius:24px;border:1.5px solid ${C.border};background:${C.white};color:${C.ink};
-    font:600 15px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+    font:600 15px 'Inter',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
   .dash-chip[aria-pressed=true]{background:${C.ink};border-color:${C.ink};color:#fff}
   .dash-case{background:${C.white};border:1px solid ${C.border};border-radius:10px;padding:16px 18px;display:grid;
     grid-template-columns:48px minmax(0,1fr) 190px 150px 44px;gap:16px;align-items:center;cursor:pointer}
@@ -441,7 +442,7 @@ const css = `
     .dash-main{padding:20px 16px 110px}
     .barra-movil{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:${C.white};border-top:1px solid ${C.border};padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
     .barra-movil button{flex:1 1 0;min-width:0;min-height:58px;background:none;border:none;border-radius:9px;cursor:pointer;color:${C.muted};
-      font:600 13.5px 'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+      font:600 13.5px 'Inter',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
     .barra-movil button[aria-current=page]{color:${C.accent};background:${C.accentLight}}
     .dash-head .btn-g,.dash-sigue .btn-g{width:100%}
     .dash-sigue,.dash-tiempo{padding:18px}
@@ -450,7 +451,7 @@ const css = `
 
 // ─── BASE UI ─────────────────────────────────────────────────────────────────
 const Spin = () => <Loader2 size={14} style={{animation:"spin 1s linear infinite",color:C.accent}}/>;
-const Lbl  = ({c,req}) => <div style={{fontSize:13,fontWeight:700,color:C.muted,marginBottom:5,letterSpacing:"0.05em",textTransform:"uppercase"}}>{c}{req&&<span style={{color:C.accent}}> *</span>}</div>;
+const Lbl  = ({c,req}) => <div style={{fontSize:13,fontWeight:700,color:C.muted,marginBottom:5,letterSpacing:"0.05em",textTransform:"uppercase"}}>{c}{req&&<span style={{color:C.red}}> *</span>}</div>;
 
 const inpStyle = (dis) => ({
   width:"100%",padding:"9px 12px",border:`1px solid ${C.border}`,borderRadius:9,
@@ -566,7 +567,7 @@ const Card = ({children,s}) => (
 const SecTitle = ({n,paso,label,sub}) => (
   <div style={{marginBottom:22,paddingBottom:12,borderBottom:`2px solid ${C.accent}`}}>
     {paso&&<div style={{fontSize:14,fontWeight:700,color:C.accent,marginBottom:4}}>Paso {paso} de {PASOS.length}{n?` · Sección ${n} del informe`:""}</div>}
-    <h2 style={{fontFamily:"'DM Sans',sans-serif",fontSize:28,lineHeight:1.25,fontWeight:600,color:C.ink}}>{label}</h2>
+    <h2 style={{fontFamily:"'Inter',sans-serif",fontSize:28,lineHeight:1.25,fontWeight:600,color:C.ink}}>{label}</h2>
     {sub&&<p style={{fontSize:16.5,color:C.muted,marginTop:4,lineHeight:1.5}}>{sub}</p>}
   </div>
 );
@@ -816,17 +817,19 @@ const AvisoCaja = ({tipo,onCerrar,children}) => {
 };
 
 // ─── LOGO ─────────────────────────────────────────────────────────────────────
-const Logo = () => (
+// `sobreOscuro`: versión con letras claras, para la barra lateral oscura de Admin.
+const LogoOscuro = () => <Logo sobreOscuro/>;
+const Logo = ({sobreOscuro}) => (
   <div style={{display:"flex",alignItems:"center",gap:9}}>
-    <div style={{width:32,height:32,background:`linear-gradient(135deg,${C.accent},#C1494E)`,
+    <div style={{width:32,height:32,background:sobreOscuro?C.accentMid:C.accent,
       borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
       <Sparkles size={14} style={{color:"#fff"}}/>
     </div>
     <div style={{lineHeight:1}}>
-      <div style={{fontFamily:"'DM Sans',sans-serif",fontWeight:700,letterSpacing:"-0.02em",fontSize:18}}>
-        <span style={{color:"#fff"}}>PERIT</span><span style={{color:"#C1494E"}}>.IA</span>
+      <div style={{fontFamily:"'Inter',sans-serif",fontWeight:700,letterSpacing:"-0.02em",fontSize:18}}>
+        <span style={{color:sobreOscuro?"#fff":C.ink}}>PERIT</span><span style={{color:sobreOscuro?"#B5BFCB":C.accentMid}}>.IA</span>
       </div>
-      <div className="solo-ancho" style={{fontSize:11,color:"rgba(255,255,255,0.4)",letterSpacing:".08em",textTransform:"uppercase"}}>Informes Periciales</div>
+      <div className="solo-ancho" style={{fontSize:11,color:sobreOscuro?"rgba(255,255,255,0.5)":C.muted,letterSpacing:".08em",textTransform:"uppercase"}}>Informes Periciales</div>
     </div>
   </div>
 );
@@ -880,7 +883,7 @@ const LoginScreen = ({onAuth}) => {
       <link rel="stylesheet" href={FONT}/>
       <div style={{width:380,maxWidth:'calc(100vw - 32px)',background:C.white,borderRadius:4,borderTop:`3px solid ${C.accent}`,padding:40,boxShadow:'0 12px 32px rgba(27,36,48,.13)'}}>
         <div style={{textAlign:'center',marginBottom:28}}>
-          <div style={{fontFamily:"'DM Sans',sans-serif",fontSize:30,fontWeight:700,color:C.ink,letterSpacing:'-0.02em'}}>
+          <div style={{fontFamily:"'Inter',sans-serif",fontSize:30,fontWeight:700,color:C.ink,letterSpacing:'-0.02em'}}>
             PERIT<span style={{color:C.accent}}>.IA</span>
           </div>
           <div style={{fontSize:14,color:C.muted,marginTop:4}}>
@@ -1382,7 +1385,7 @@ const Dashboard = ({cases,aviso,onCerrarAviso,onNew,onOpen,onDelete,user,perfil,
             <div style={{background:C.white,width:"100%",maxWidth:640,borderRadius:"16px 16px 0 0",maxHeight:"85vh",
                 overflowY:"auto",padding:"18px 18px 22px",boxSizing:"border-box"}}>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-                <span style={{fontFamily:"'DM Sans',sans-serif",fontWeight:600,fontSize:20,color:C.ink}}>Filtros</span>
+                <span style={{fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:20,color:C.ink}}>Filtros</span>
                 <button onClick={()=>setMobileFiltersOpen(false)} aria-label="Cerrar filtros"
                   style={{background:"none",border:"none",cursor:"pointer",color:C.muted,padding:4}}><X size={20}/></button>
               </div>
@@ -1821,7 +1824,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
   const Section = ({n,title,children,id,done}) => (
     <div style={{marginBottom:22,paddingBottom:22,borderBottom:`1px solid ${C.border}`}}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-        <div style={{fontFamily:"'DM Sans',sans-serif",fontSize:17,fontWeight:600,color:C.ink,borderBottom:`2px solid ${C.accent}`,paddingBottom:5}}>
+        <div style={{fontFamily:"'Inter',sans-serif",fontSize:17,fontWeight:600,color:C.ink,borderBottom:`2px solid ${C.accent}`,paddingBottom:5}}>
           {n&&<span style={{fontSize:12,color:C.accent,fontWeight:700,letterSpacing:".08em",textTransform:"uppercase",display:"block",marginBottom:2}}>SECCIÓN {n}</span>}
           {title}
         </div>
@@ -1843,7 +1846,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
       {/* CABECERA */}
       <Card s={{marginBottom:18,borderLeft:`4px solid ${C.accent}`,padding:24}}>
         <div style={{textAlign:"center",marginBottom:20,paddingBottom:16,borderBottom:`1px solid ${C.border}`}}>
-          <div style={{fontFamily:"'DM Sans',sans-serif",fontWeight:600,fontSize:26,fontStyle:"italic",color:C.ink}}>INFORME PERICIAL</div>
+          <div style={{fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:26,fontStyle:"italic",color:C.ink}}>INFORME PERICIAL</div>
         </div>
         <div className="grid3" style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14,marginBottom:16}}>
           {[["Compañía",normCompania(enc.compania)],["Nº Referencia",enc.numReferencia],["Nº Póliza",enc.numPoliza],
@@ -1933,7 +1936,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
           ?<>
             {textoSeccion2(s2)&&<div style={{fontSize:15,color:C.ink,lineHeight:1.8,whiteSpace:"pre-wrap"}}>{limpiarMarkdown(textoSeccion2(s2))}</div>}
             {s2?.meteo&&<div style={{marginTop:textoSeccion2(s2)?14:0}}>
-              <div style={{fontFamily:"'DM Sans',sans-serif",fontWeight:600,fontSize:15,color:C.ink,marginBottom:6}}>Verificación meteorológica</div>
+              <div style={{fontFamily:"'Inter',sans-serif",fontWeight:600,fontSize:15,color:C.ink,marginBottom:6}}>Verificación meteorológica</div>
               {s2.meteo.texto&&!esErrorIA(s2.meteo.texto)&&<div style={{fontSize:15,color:C.ink,lineHeight:1.8,whiteSpace:"pre-wrap",marginBottom:6}}>{limpiarMarkdown(s2.meteo.texto)}</div>}
               <MeteoTabla m={s2.meteo} enc={enc}/>
             </div>}
@@ -2070,7 +2073,7 @@ const SecInforme = ({enc,perfil,s1,s2,s3,s4,anexos,onGoTo,token}) => {
         if(!anyAnex) return null;
         return (
           <div style={{marginBottom:22,paddingBottom:22,borderBottom:`1px solid ${C.border}`}}>
-            <div style={{fontFamily:"'DM Sans',sans-serif",fontSize:17,fontWeight:600,color:C.ink,borderBottom:`2px solid ${C.accent}`,paddingBottom:5,marginBottom:14}}>Anexos</div>
+            <div style={{fontFamily:"'Inter',sans-serif",fontSize:17,fontWeight:600,color:C.ink,borderBottom:`2px solid ${C.accent}`,paddingBottom:5,marginBottom:14}}>Anexos</div>
             {[{label:"Reportaje fotográfico",items:allFotos},{label:"Info catastral",items:allCatastro},{label:"Info Meteosim",items:allMeteosim},{label:"Factura",items:allFacturas},{label:"Presupuesto",items:allPresup},{label:"Otros documentos",items:allOtros}]
               .filter(g=>g.items.length>0).map(g=>(
               <div key={g.label} style={{marginBottom:10}}>
@@ -3410,7 +3413,7 @@ const Sec4 = ({data,onChange,enc,s1,s3,anexos,onTokens,onNext,onPrev,scrollRef})
 
         <div style={{background:C.greenBg,border:"1px solid #A7F3D0",borderRadius:8,padding:16,marginTop:14,textAlign:"center"}}>
           <div style={{fontSize:12,color:C.muted,textTransform:"uppercase",letterSpacing:".06em",marginBottom:4}}>Total Propuesta de Indemnización</div>
-          <div style={{fontFamily:"'DM Sans',sans-serif",fontWeight:700,fontVariantNumeric:"tabular-nums",fontSize:32,color:C.green}}>{fmtE(indemn)}</div>
+          <div style={{fontFamily:"'Inter',sans-serif",fontWeight:700,fontVariantNumeric:"tabular-nums",fontSize:32,color:C.green}}>{fmtE(indemn)}</div>
         </div>
       </Card>
 
@@ -4967,21 +4970,21 @@ const ReportEditor = ({cData,onPerfil,onUpdate:onUpdateCaso,onBack,user,token,pe
   return (
     <div className="editor-shell" style={{display:"flex",flexDirection:"column"}}>
       {/* TOP BAR */}
-      <div className="editor-topbar" style={{background:C.sidebar,display:"flex",alignItems:"center",padding:"8px 16px",gap:12,flexShrink:0}}>
-        <button onClick={onBack} style={{background:"rgba(255,255,255,.12)",border:"none",borderRadius:9,padding:"8px 16px",minHeight:44,cursor:"pointer",color:"#fff",fontSize:16,fontWeight:600,fontFamily:"inherit",display:"flex",alignItems:"center",gap:7}}>
+      <div className="editor-topbar" style={{background:C.barra,borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",padding:"8px 16px",gap:12,flexShrink:0}}>
+        <button onClick={onBack} style={{background:"rgba(27,36,48,.07)",border:"none",borderRadius:9,padding:"8px 16px",minHeight:44,cursor:"pointer",color:C.ink,fontSize:16,fontWeight:600,fontFamily:"inherit",display:"flex",alignItems:"center",gap:7}}>
           <Home size={18}/>Inicio
         </button>
         <div style={{flex:1,minWidth:0,textAlign:"center"}}>
-          <div style={{color:"#fff",fontWeight:600,fontSize:17,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{cData.encargo?.asegurado||"Nuevo informe"}</div>
-          <div style={{color:"rgba(255,255,255,.65)",fontSize:14,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{[cData.encargo?.numReferencia,normCompania(cData.encargo?.compania)].filter(Boolean).join(" · ")}</div>
+          <div style={{color:C.ink,fontWeight:600,fontSize:17,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{cData.encargo?.asegurado||"Nuevo informe"}</div>
+          <div style={{color:C.muted,fontSize:14,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{[cData.encargo?.numReferencia,normCompania(cData.encargo?.compania)].filter(Boolean).join(" · ")}</div>
         </div>
         <div className="editor-actions" style={{display:"flex",gap:12,alignItems:"center",flexShrink:0}}>
-          {saveState==="saving" && <div style={{color:"rgba(255,255,255,.75)",fontSize:15,display:"flex",alignItems:"center",gap:5}}><Spin/>Guardando…</div>}
-          {(saveState==="saved"||(saveState==="idle"&&cData._sbId)) && <div title="Los cambios se guardan solos"  style={{color:"#6EE7B7",fontSize:15,display:"flex",alignItems:"center",gap:5}}><Check size={16}/>Guardado</div>}
+          {saveState==="saving" && <div style={{color:C.muted,fontSize:15,display:"flex",alignItems:"center",gap:5}}><Spin/>Guardando…</div>}
+          {(saveState==="saved"||(saveState==="idle"&&cData._sbId)) && <div title="Los cambios se guardan solos"  style={{color:C.green,fontSize:15,display:"flex",alignItems:"center",gap:5}}><Check size={16}/>Guardado</div>}
           {saveState==="error" && <button onClick={()=>onFlushSave?.()} title="No se pudo guardar en la nube. Revisa tu conexión y pulsa para reintentar."
-            style={{background:"rgba(192,57,43,.35)",border:"none",borderRadius:7,padding:"6px 10px",cursor:"pointer",color:"#FFD7CF",fontSize:13,fontWeight:700,fontFamily:"inherit",display:"flex",alignItems:"center",gap:5}}>
+            style={{background:C.redBg,border:"none",borderRadius:7,padding:"6px 10px",cursor:"pointer",color:C.red,fontSize:13,fontWeight:700,fontFamily:"inherit",display:"flex",alignItems:"center",gap:5}}>
             <AlertTriangle size={12}/>Sin guardar · Reintentar</button>}
-          <button className="solo-movil" onClick={()=>setSec("anexos")} style={{border:"none",borderRadius:7,padding:"6px 12px",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit",alignItems:"center",gap:6,background:"rgba(255,255,255,.14)",color:"#fff"}}>
+          <button className="solo-movil" onClick={()=>setSec("anexos")} style={{border:"none",borderRadius:7,padding:"6px 12px",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"inherit",alignItems:"center",gap:6,background:"rgba(27,36,48,.07)",color:C.ink}}>
             <Camera size={15}/>Fotos
           </button>
           <button onClick={()=>onPaso("exportar")}
@@ -5449,7 +5452,7 @@ export default function App(){
   const ventanaComentario = comentando&&puedeComentar&&<VentanaComentario onEnviar={enviarComentario} onCerrar={()=>setComentando(false)}/>;
   if(view==="perfil") return <>{ventanaComentario}<PerfilPerito perfil={perfil} imagenes={imagenes} gabinete={gabinete} userId={user?.id} email={user?.email} onGuardar={guardarPerfil} nav={nav} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="upload") return <>{ventanaComentario}<UploadEncargo onDone={handleDone} onTokens={()=>{}} nav={nav} user={user} onBloqueo={ponerBloqueo}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
-  if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
+  if(view==="admin"&&isAdmin) return <><AdminPanel token={token} user={user} onExit={nav.inicio} theme={{C,FONT,Logo:LogoOscuro}} sb={{url:SB_URL,key:SB_KEY}}/><TestBadge/><link rel="stylesheet" href={FONT}/><style>{css}</style></>;
   if(view==="editor"&&active) return <>{ventanaComentario}<ReportEditor key={active.id} onPerfil={nav.perfil} paso={paso} onPaso={setPaso} alCerrarRef={alCerrarRef} parcheRef={parcheRef} onReintentarSubidas={reintentarSubidas} onAnadirArchivos={anadirArchivosA} cData={active} onUpdate={updateCase} onBack={nav.inicio} user={user} token={token} perfil={perfil} imagenes={imagenes} gabinete={gabinete} comentar={nav.comentar} perfilListo={perfilListo} onFlushSave={flushSave} saveState={saveState} onExported={markExported}/><TestBadge/></>;
   return <>
     {ventanaComentario}

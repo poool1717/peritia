@@ -1,7 +1,7 @@
 # PERIT.IA — CONTEXT.md
 > Estado actual del proyecto y contexto acumulado. Actualizar al cerrar cada sesión.
 
-**Última actualización:** 22 diciembre 2026 (sesión 45, **mejoras tras el primer caso real de un perito**: la póliza se lee en dos partes, revisión por apartados, oficios en dos tablas. **Cambia el cálculo**: con valor de nuevo contratado la depreciación no se descuenta salvo que supere el límite de la póliza (regla elegida por Pol). Sin cambios en baremo ni Supabase. 982 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
+**Última actualización:** 24 diciembre 2026 (sesión 46, **colores «Blanco y grafito» y letra Inter**: solo aspecto, sin tocar cálculos ni Supabase. Antes, sesión 45, **mejoras tras el primer caso real de un perito**: la póliza se lee en dos partes, revisión por apartados, oficios en dos tablas. **Cambia el cálculo**: con valor de nuevo contratado la depreciación no se descuenta salvo que supere el límite de la póliza (regla elegida por Pol). Sin cambios en baremo ni Supabase. 982 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
 **Anterior:** 22 diciembre 2026 (sesión 44, **los avisos de lectura de documentos dicen «PeritIA está leyendo…»** en vez de «La IA está leyendo…», a petición de Pol. Solo textos de pantalla. 951 tests. Rama `claude/project-thread-3vvt57`, PR hacia `test`)
 
@@ -66,6 +66,13 @@
 ---
 
 ## Estado actual
+
+### Sesión 46 — «Blanco y grafito» e Inter (solo aspecto)
+- ✅ **Paleta elegida por Pol (24 dic 2026):** acento granate `#9B2226` → grafito `#2E3A48`; fondo `#F7F7F5`, bordes `#E2E4E7`, etiquetas `#EEF0F2`, tono suave `#6B7C8F`. El rojo, ámbar y verde de avisos **no cambian** (siguen siendo «falta», «revisar» y «correcto»). El asterisco de «obligatorio» pasa a rojo.
+- ✅ **Barras superiores blancas** (Inicio y editor) con letra oscura; el Logo tiene versión `sobreOscuro` para la barra lateral oscura de Admin (`C.sidebar` pasa a `#1F2833`).
+- ✅ **Letra Inter** en toda la app y en Admin (antes DM Sans), con cifras alineadas en tablas y campos numéricos. **Word y PDF no cambian:** siguen en Arial.
+- Sin cambios en cálculos, baremos, Supabase ni textos. Las mejoras de estructura de la maqueta (iconos, tarjetas, progreso) no están incluidas.
+- Pendiente: que Pol lo vea en `test` (escritorio y móvil, incluido Admin).
 
 ### Sesión 45 — mejoras tras un caso real
 - ✅ **Póliza en dos peticiones a la vez** (`lib/dominio/lecturaPoliza.js`): datos en JSON y texto literal de la garantía afectada con marcas. Antes copiaba siete garantías, pasaba de 60 s y se perdía todo sin aviso. `maxDuration` del proxy: 120 s. Se paga dos veces la lectura del PDF.
@@ -872,7 +879,7 @@ Datos hardcodeados:
 - [ ] **Sesión 22 — validar en producción:** entrar al panel, asignar plan y cuota a cada perito real, registrar los cobros ya recibidos, y comprobar que una extracción real aparece en Costes y margen.
 - [ ] **Admin Fase 2 (con Stripe):** planes con precios y límites aplicados por la app, cobro con tarjeta, renovaciones y facturas automáticas, avisos de impago.
 - [ ] **Admin Fase 3:** Analíticas (prueba→pago, tiempo por sección, informes por garantía/compañía), control del registro (libre / con aprobación / solo invitación), baremos por compañía editables, avisos por correo.
-- [ ] Actualizar el skill `peritia-visual-style`: la app ya no usa Source Serif 4 ni IBM Plex Mono (solo DM Sans).
+- [ ] Actualizar el skill `peritia-visual-style`: la app ya no usa Source Serif 4 ni IBM Plex Mono, ni DM Sans (ahora Inter y paleta «Blanco y grafito», si Pol aprueba la PR).
 
 - [x] **Sesión 30 — prioridad A de la validación con expedientes reales:** C-1, C-3, I-1, I-2, I-10 en `claude/prioridad-a-validacion` (encima de la PR #23).
 - [ ] **Prueba manual de la PR #23 y de la rama de prioridad A** en la app de test (lista en el informe de la sesión 30). Después, fusionar primero la #23 y luego esta rama.
