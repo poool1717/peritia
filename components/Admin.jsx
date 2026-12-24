@@ -431,7 +431,7 @@ export default function AdminPanel({token, user, onExit, theme, sb}){
           <text x={pl-8} y={y(v)+4} textAnchor="end" fontSize="11" fill={C.muted}>{Math.round(v)} €</text>
         </g>)}
         {m.map((r,i)=>{ const x=pl+i*bw+bw*.18, w=bw*.3, last=i===m.length-1; return <g key={i}>
-          <rect x={x} y={y(r.ing)} width={w} height={Math.max(0,pt+ih-y(r.ing))} rx="3" fill={last?C.accent:"#C9A5A6"}><title>{`${r.mes}: ingresos ${eur(r.ing)}`}</title></rect>
+          <rect x={x} y={y(r.ing)} width={w} height={Math.max(0,pt+ih-y(r.ing))} rx="3" fill={last?C.accent:"#B9C1CB"}><title>{`${r.mes}: ingresos ${eur(r.ing)}`}</title></rect>
           <rect x={x+w+4} y={y(r.cos)} width={w} height={Math.max(0,pt+ih-y(r.cos))} rx="3" fill={last?C.plano:"#A9C3C8"}><title>{`${r.mes}: coste IA ${eur(r.cos)}`}</title></rect>
           <text x={x+w+2} y={H-8} textAnchor="middle" fontSize="11" fill={last?C.ink:C.muted} fontWeight={last?600:400}>{r.mes}</text>
         </g>; })}
@@ -725,12 +725,12 @@ export default function AdminPanel({token, user, onExit, theme, sb}){
   }
 
   return (
-    <div className="adm-shell" style={{background:C.bg,color:C.ink,fontFamily:"'DM Sans',sans-serif",fontSize:15}}>
+    <div className="adm-shell" style={{background:C.bg,color:C.ink,fontFamily:"'Inter',sans-serif",fontSize:15}}>
       <style>{css}</style>
       <aside className="adm-sb" style={{background:C.sidebar,color:"#fff"}}>
         <div style={{padding:"16px 16px 14px",borderBottom:"1px solid rgba(255,255,255,.08)",display:"flex",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <Logo/>
-          <span style={{fontSize:11,fontWeight:700,letterSpacing:".08em",textTransform:"uppercase",padding:"3px 8px",borderRadius:20,background:"rgba(193,73,78,.2)",color:"#F3B7B9"}}>Admin</span>
+          <span style={{fontSize:11,fontWeight:700,letterSpacing:".08em",textTransform:"uppercase",padding:"3px 8px",borderRadius:20,background:"rgba(255,255,255,.14)",color:"#D5DBE3"}}>Admin</span>
         </div>
         <nav className="adm-nav" aria-label="Secciones del panel">
           {NAV.map(({g,items})=>[
